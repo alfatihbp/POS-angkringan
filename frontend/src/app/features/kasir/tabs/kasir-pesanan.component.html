@@ -1,0 +1,575 @@
+@if (toastMessage()) {
+  <div class="px-4 pt-3">
+    <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-sm font-semibold text-emerald-800">
+      {{ toastMessage() }}
+    </div>
+  </div>
+}
+
+<!-- VIEW 1: SEDANG MAKAN -->
+@if (viewMode() === 'list') {
+  <div class="px-4 pt-4 pb-24 space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">Sedang Makan</h1>
+        <p class="text-xs text-slate-500 mt-0.5">Ketuk kartu pelanggan untuk lihat nota atau bayar</p>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold">
+        {{ openBills().length }} aktif
+      </span>
+    </div>
+
+    @if (loadingList()) {
+      <div class="space-y-3">
+        @for (n of [1, 2, 3]; track n) {
+          <div class="h-24 rounded-2xl bg-slate-200/70 animate-pulse"></div>
+        }
+      </div>
+    } @else if (openBills().length === 0) {
+      <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+        <p class="text-base font-bold text-slate-800">Belum ada yang sedang makan</p>
+        <p class="text-sm text-slate-500">
+          Tekan tombol biru <strong>+ Pesanan Baru</strong> di bawah untuk mencatat pesanan pelanggan.
+        </p>
+      </div>
+    } @else {
+      <div class="space-y-3">
+        @for (bill of openBills(); track bill.id) {
+          <button
+            type="button"
+            (click)="openBillDetail(bill)"
+            class="w-full text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-300 active:scale-[0.99] shadow-xs p-4 transition-all cursor-pointer space-y-2.5"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h2 class="text-base font-bold text-slate-900 truncate">{{ bill.customer_name }}</h2>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
+                    {{ bill.guest_count }} orang
+                  </span>
+                  <span class="text-xs text-slate-400">
+                    Masuk {{ formatShortTime(bill.created_at) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="text-right shrink-0">
+                <p class="text-[11px] font-medium text-slate-400">Total sementara</p>
+                <p class="text-lg font-extrabold text-blue-700 tabular-nums">
+                  {{ formatRupiah(bill.total_amount) }}
+                </p>
+              </div>
+            </div>
+
+            <p class="text-xs text-slate-500 truncate pt-1 border-t border-slate-100">
+              {{ itemSummary(bill) }}
+            </p>
+          </button>
+        }
+      </div>
+    }
+
+    <!-- Floating Blue CTA: + Pesanan Baru -->
+    <div class="fixed bottom-[86px] inset-x-0 z-30 px-4 pointer-events-none">
+      <div class="max-w-2xl mx-auto flex justify-end">
+        <button
+          type="button"
+          (click)="openNewOrderModal()"
+          class="pointer-events-auto h-13 px-5 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm shadow-lg flex items-center gap-2 cursor-pointer"
+        >
+          <span class="text-lg leading-none">+</span>
+          <span>Pesanan Baru</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- VIEW 2: LAYAR PILIH MENU -->
+@if (viewMode() === 'menu-picker') {
+  <app-menu-picker
+    [customerName]="pendingOrderName()"
+    [guestCount]="pendingOrderGuests()"
+    [initialItems]="pickerInitialItems()"
+    [saving]="saving()"
+    [errorMessage]="actionError()"
+    (cancel)="cancelMenuPicker()"
+    (saveOrder)="handleSaveOrder($event)"
+  />
+}
+
+<!-- VIEW 3: RINCIAN NOTA -->
+@if (viewMode() === 'detail' && selectedBill(); as bill) {
+  <div class="px-4 pt-4 pb-8 space-y-4">
+    <div class="flex items-center justify-between gap-3">
+      <button
+        type="button"
+        (click)="backToList()"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+      >
+        <span>&larr;</span>
+        <span>Kembali</span>
+      </button>
+
+      <span class="text-xs font-semibold text-slate-500">
+        Masuk {{ formatShortTime(bill.created_at) }}
+      </span>
+    </div>
+
+    <!-- Customer Header Card -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-xs font-semibold text-slate-400">Pelanggan</p>
+        <h1 class="text-xl font-bold text-slate-900 truncate">{{ bill.customer_name }}</h1>
+      </div>
+      <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold shrink-0">
+        {{ bill.guest_count }} orang
+      </span>
+    </div>
+
+    @if (actionError()) {
+      <div class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+        {{ actionError() }}
+      </div>
+    }
+
+    <!-- Item List -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">Rincian Pesanan</h2>
+        <span class="text-xs text-slate-500">{{ bill.items.length }} macam</span>
+      </div>
+
+      @if (bill.items.length === 0) {
+        <div class="p-6 text-center text-sm text-slate-500">
+          Belum ada menu di nota ini. Klik tombol biru <strong>+ Tambah Menu</strong>.
+        </div>
+      } @else {
+        <div class="divide-y divide-slate-100">
+          @for (item of bill.items; track item.id) {
+            <div class="px-4 py-3 flex items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-slate-900 truncate">{{ item.product_name_snapshot }}</p>
+                <p class="text-xs text-slate-500 tabular-nums">
+                  {{ formatRupiah(item.price_snapshot) }} / pcs
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  [disabled]="saving()"
+                  (click)="quickAdjustItemQty(item, -1)"
+                  aria-label="Kurangi satu"
+                  class="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                >
+                  &minus;
+                </button>
+                <span class="w-6 text-center text-sm font-extrabold text-slate-900 tabular-nums">
+                  {{ item.qty }}
+                </span>
+                <button
+                  type="button"
+                  [disabled]="saving()"
+                  (click)="quickAdjustItemQty(item, 1)"
+                  aria-label="Tambah satu"
+                  class="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+
+              <div class="w-24 text-right shrink-0">
+                <p class="text-sm font-bold text-slate-900 tabular-nums">
+                  {{ formatRupiah(item.subtotal) }}
+                </p>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="px-4 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <span class="text-sm font-bold text-slate-700">Total Tagihan</span>
+        <span class="text-2xl font-extrabold text-slate-900 tabular-nums">
+          {{ formatRupiah(bill.total_amount) }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Consistent Colored Action Buttons -->
+    <div class="space-y-2.5 pt-1">
+      <button
+        type="button"
+        (click)="openAddMenuPicker()"
+        class="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-base transition-colors cursor-pointer"
+      >
+        + Tambah Menu
+      </button>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          (click)="openPayModal()"
+          [disabled]="bill.items.length === 0"
+          class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:bg-emerald-300 text-white font-bold text-base transition-colors cursor-pointer"
+        >
+          Bayar
+        </button>
+
+        <button
+          type="button"
+          (click)="openKasbonModal()"
+          [disabled]="bill.items.length === 0"
+          class="h-12 rounded-xl bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:bg-orange-300 text-white font-bold text-base transition-colors cursor-pointer"
+        >
+          Catat Kasbon
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL: PESANAN BARU -->
+@if (showNewOrderModal()) {
+  <div class="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900">Pesanan Baru</h2>
+        <button
+          type="button"
+          (click)="closeNewOrderModal()"
+          class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer"
+        >
+          Tutup
+        </button>
+      </div>
+
+      @if (actionError()) {
+        <div class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+          {{ actionError() }}
+        </div>
+      }
+
+      <div>
+        <label for="newCustomerName" class="block text-sm font-semibold text-slate-700 mb-1.5">
+          Nama atau Ciri Pelanggan
+        </label>
+        <input
+          id="newCustomerName"
+          type="text"
+          [(ngModel)]="newCustomerName"
+          (keydown.enter)="proceedToMenuPicker()"
+          placeholder="Misal: Mas Jaket Hitam, Meja Pojok"
+          class="w-full h-12 px-4 rounded-xl border border-slate-300 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+      </div>
+
+      <div>
+        <span class="block text-sm font-semibold text-slate-700 mb-1.5">Jumlah Orang</span>
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2">
+          <button
+            type="button"
+            (click)="adjustGuestCount(-1)"
+            [disabled]="newGuestCount() <= 1"
+            class="w-12 h-11 rounded-xl bg-white border border-slate-300 disabled:opacity-40 text-xl font-bold text-slate-800 cursor-pointer"
+          >
+            &minus;
+          </button>
+          <span class="text-xl font-extrabold text-slate-900 tabular-nums">
+            {{ newGuestCount() }} orang
+          </span>
+          <button
+            type="button"
+            (click)="adjustGuestCount(1)"
+            class="w-12 h-11 rounded-xl bg-white border border-slate-300 text-xl font-bold text-slate-800 cursor-pointer"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button
+          type="button"
+          (click)="closeNewOrderModal()"
+          class="h-12 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          (click)="proceedToMenuPicker()"
+          class="h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer"
+        >
+          Pilih Menu &rarr;
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL: BAYAR -->
+@if (showPayModal() && selectedBill(); as bill) {
+  <div class="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-xl max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900">Terima Pembayaran</h2>
+        <button
+          type="button"
+          (click)="closePayModal()"
+          class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer"
+        >
+          Tutup
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-center">
+        <p class="text-xs font-semibold text-emerald-700">Total yang harus dibayar</p>
+        <p class="text-3xl font-extrabold text-emerald-900 tabular-nums mt-1">
+          {{ formatRupiah(bill.total_amount) }}
+        </p>
+      </div>
+
+      @if (actionError()) {
+        <div class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+          {{ actionError() }}
+        </div>
+      }
+
+      <div>
+        <span class="block text-sm font-semibold text-slate-700 mb-2">Cara Bayar</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            (click)="payMethod.set('tunai')"
+            class="h-12 rounded-xl border font-bold text-sm transition-colors cursor-pointer"
+            [class.bg-emerald-600]="payMethod() === 'tunai'"
+            [class.border-emerald-600]="payMethod() === 'tunai'"
+            [class.text-white]="payMethod() === 'tunai'"
+            [class.bg-white]="payMethod() !== 'tunai'"
+            [class.border-slate-300]="payMethod() !== 'tunai'"
+            [class.text-slate-700]="payMethod() !== 'tunai'"
+          >
+            Tunai (Cash)
+          </button>
+          <button
+            type="button"
+            (click)="payMethod.set('qris')"
+            class="h-12 rounded-xl border font-bold text-sm transition-colors cursor-pointer"
+            [class.bg-emerald-600]="payMethod() === 'qris'"
+            [class.border-emerald-600]="payMethod() === 'qris'"
+            [class.text-white]="payMethod() === 'qris'"
+            [class.bg-white]="payMethod() !== 'qris'"
+            [class.border-slate-300]="payMethod() !== 'qris'"
+            [class.text-slate-700]="payMethod() !== 'qris'"
+          >
+            QRIS
+          </button>
+        </div>
+      </div>
+
+      @if (payMethod() === 'tunai') {
+        <div class="space-y-2.5">
+          <label for="cashReceived" class="block text-sm font-semibold text-slate-700">
+            Uang Diterima <span class="font-normal text-slate-400">(opsional, untuk hitung kembalian)</span>
+          </label>
+          <input
+            id="cashReceived"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            [ngModel]="cashReceivedInput()"
+            (ngModelChange)="cashReceivedInput.set($event + '')"
+            placeholder="Contoh: 20000"
+            class="w-full h-12 px-4 rounded-xl border border-slate-300 text-base font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              (click)="setQuickCash(bill.total_amount)"
+              class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              Uang Pas
+            </button>
+            @for (nominal of [10000, 20000, 50000, 100000]; track nominal) {
+              <button
+                type="button"
+                (click)="setQuickCash(nominal)"
+                class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 tabular-nums cursor-pointer"
+              >
+                {{ formatRupiah(nominal) }}
+              </button>
+            }
+          </div>
+
+          @if (changeAmount() !== null) {
+            @if (changeAmount()! >= 0) {
+              <div class="rounded-xl bg-slate-100 px-4 py-3 flex items-center justify-between">
+                <span class="text-sm font-semibold text-slate-700">Kembalian</span>
+                <span class="text-lg font-extrabold text-emerald-700 tabular-nums">
+                  {{ formatRupiah(changeAmount()!) }}
+                </span>
+              </div>
+            } @else {
+              <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 flex items-center justify-between">
+                <span class="text-sm font-semibold text-amber-800">Masih kurang</span>
+                <span class="text-base font-extrabold text-amber-900 tabular-nums">
+                  {{ formatRupiah(-changeAmount()!) }}
+                </span>
+              </div>
+            }
+          }
+        </div>
+      }
+
+      <button
+        type="button"
+        (click)="confirmPay()"
+        [disabled]="saving()"
+        class="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white font-bold text-base cursor-pointer"
+      >
+        {{ saving() ? 'Menyimpan...' : 'Selesai & Lunas' }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- MODAL: CATAT KASBON -->
+@if (showKasbonModal() && selectedBill(); as bill) {
+  <div class="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-xl max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Catat ke Kasbon</h2>
+          <p class="text-xs text-slate-500">Total nota: {{ formatRupiah(bill.total_amount) }}</p>
+        </div>
+        <button
+          type="button"
+          (click)="closeKasbonModal()"
+          class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer"
+        >
+          Tutup
+        </button>
+      </div>
+
+      @if (actionError()) {
+        <div class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+          {{ actionError() }}
+        </div>
+      }
+
+      @if (kasbonCustomerMode() === 'existing') {
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-slate-700">Pilih Pelanggan</span>
+            <button
+              type="button"
+              (click)="switchToNewCustomer()"
+              class="px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold cursor-pointer"
+            >
+              + Pelanggan Baru
+            </button>
+          </div>
+
+          <input
+            type="search"
+            [ngModel]="customerSearch()"
+            (ngModelChange)="customerSearch.set($event)"
+            placeholder="Cari nama pelanggan..."
+            class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+          />
+
+          <div class="max-h-52 overflow-y-auto space-y-2 pr-1">
+            @if (loadingCustomers()) {
+              <p class="text-sm text-slate-500 py-4 text-center">Memuat daftar pelanggan...</p>
+            } @else if (filteredCustomers().length === 0) {
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center space-y-2">
+                <p class="text-sm text-slate-600">Pelanggan tidak ditemukan.</p>
+                <button
+                  type="button"
+                  (click)="switchToNewCustomer()"
+                  class="px-4 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  + Buat Pelanggan Baru
+                </button>
+              </div>
+            } @else {
+              @for (cust of filteredCustomers(); track cust.id) {
+                <button
+                  type="button"
+                  (click)="selectedCustomerId.set(cust.id)"
+                  class="w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between"
+                  [class.border-orange-500]="selectedCustomerId() === cust.id"
+                  [class.bg-orange-50]="selectedCustomerId() === cust.id"
+                  [class.border-slate-200]="selectedCustomerId() !== cust.id"
+                >
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900 truncate">{{ cust.name }}</p>
+                    @if (cust.note) {
+                      <p class="text-xs text-slate-500 truncate">{{ cust.note }}</p>
+                    }
+                  </div>
+                  @if (selectedCustomerId() === cust.id) {
+                    <span class="text-xs font-bold text-orange-600 shrink-0">Dipilih</span>
+                  }
+                </button>
+              }
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-700">Pelanggan Baru</span>
+            @if (existingCustomers().length > 0) {
+              <button
+                type="button"
+                (click)="kasbonCustomerMode.set('existing'); actionError.set(null)"
+                class="text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                Pilih dari daftar lama
+              </button>
+            }
+          </div>
+
+          <div>
+            <label for="kasbonNewName" class="block text-xs font-semibold text-slate-600 mb-1">
+              Nama Pelanggan
+            </label>
+            <input
+              id="kasbonNewName"
+              type="text"
+              [(ngModel)]="kasbonNewName"
+              placeholder="Contoh: Pak Joko"
+              class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
+          </div>
+
+          <div>
+            <label for="kasbonNewNote" class="block text-xs font-semibold text-slate-600 mb-1">
+              Catatan <span class="font-normal text-slate-400">(opsional)</span>
+            </label>
+            <input
+              id="kasbonNewNote"
+              type="text"
+              [(ngModel)]="kasbonNewNote"
+              placeholder="Contoh: Tukang bengkel sebelah"
+              class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
+          </div>
+        </div>
+      }
+
+      <button
+        type="button"
+        (click)="confirmKasbon()"
+        [disabled]="saving()"
+        class="w-full h-12 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold text-base cursor-pointer"
+      >
+        {{ saving() ? 'Menyimpan...' : 'Simpan ke Kasbon' }}
+      </button>
+    </div>
+  </div>
+}
