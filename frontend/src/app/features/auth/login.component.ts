@@ -3,18 +3,21 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, ThemeToggleComponent],
   template: `
-    <div class="min-h-dvh bg-slate-50 flex flex-col justify-center px-5 py-8">
-      <div class="w-full max-w-sm mx-auto">
-        <div class="text-center mb-7">
-          <div
-            class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 text-white shadow-md mb-4"
-          >
-            <svg class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+    <div class="login-shell">
+      <div class="login-topbar">
+        <app-theme-toggle />
+      </div>
+
+      <div class="login-card-wrap">
+        <div class="login-brand">
+          <div class="brand-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -22,74 +25,56 @@ import { AuthService } from '../../core/services/auth.service';
               />
             </svg>
           </div>
-          <h1 class="text-2xl font-bold text-slate-900">Angkringan POS</h1>
-          <p class="text-sm text-slate-500 mt-1">Masuk untuk mulai melayani pelanggan</p>
+          <h1 class="brand-title">Kasir Angkringan</h1>
+          <p class="brand-subtitle">Masuk untuk mulai melayani pelanggan</p>
         </div>
 
-        <form
-          (ngSubmit)="submit()"
-          class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4"
-        >
+        <form class="card login-form" (ngSubmit)="submit()">
           @if (errorMessage()) {
-            <div
-              class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-3 text-sm text-red-700 font-medium"
-            >
-              {{ errorMessage() }}
-            </div>
+            <div class="alert-error">{{ errorMessage() }}</div>
           }
 
           <div>
-            <label for="username" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              Username
-            </label>
+            <label for="username" class="field-label">Username</label>
             <input
               id="username"
               name="username"
               type="text"
               autocomplete="username"
+              class="field-input"
               [(ngModel)]="username"
               placeholder="Contoh: kasir"
               required
-              class="w-full h-12 px-4 rounded-xl border border-slate-300 bg-white text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
           <div>
-            <label for="password" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              Kata Sandi
-            </label>
-            <div class="relative">
+            <label for="password" class="field-label">Kata Sandi</label>
+            <div class="password-field">
               <input
                 id="password"
                 name="password"
                 [type]="showPassword() ? 'text' : 'password'"
                 autocomplete="current-password"
+                class="field-input password-input"
                 [(ngModel)]="password"
                 placeholder="Masukkan kata sandi"
                 required
-                class="w-full h-12 pl-4 pr-16 rounded-xl border border-slate-300 bg-white text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
-              <button
-                type="button"
-                (click)="togglePassword()"
-                class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg"
-              >
+              <button type="button" class="password-toggle" (click)="togglePassword()">
                 {{ showPassword() ? 'Tutup' : 'Lihat' }}
               </button>
             </div>
           </div>
 
-          <button
-            type="submit"
-            [disabled]="loading()"
-            class="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:bg-blue-300 text-white font-semibold text-base transition-colors cursor-pointer"
-          >
+          <button type="submit" class="btn btn-primary submit-btn" [disabled]="loading()">
             {{ loading() ? 'Sedang masuk...' : 'Masuk' }}
           </button>
         </form>
       </div>
     </div>
   `,
+  styleUrl: './login.component.scss',
 })
 export class LoginComponent {
   private readonly authService = inject(AuthService);

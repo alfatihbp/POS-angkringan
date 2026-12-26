@@ -39,8 +39,13 @@ export interface OrderItemInput {
 }
 
 export interface CreateTransactionPayload {
-  customer_name: string;
-  guest_count: number;
+  status?: TransactionStatus;
+  customer_name?: string | null;
+  guest_count?: number;
+  payment_method?: PaymentMethod;
+  customer_id?: number;
+  new_customer_name?: string;
+  note?: string | null;
   items: OrderItemInput[];
 }
 

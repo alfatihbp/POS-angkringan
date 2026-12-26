@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
@@ -13,6 +14,20 @@ use Illuminate\Validation\ValidationException;
  */
 class TransactionService
 {
+    /**
+     * Resolve an existing customer or create a new one for kasbon transactions.
+     */
+    public function resolveKasbonCustomer(?int $customerId, ?string $newCustomerName, ?string $note = null): Customer
+    {
+        if ($customerId) {
+            return Customer::findOrFail($customerId);
+        }
+
+        return Customer::create([
+            'name' => trim((string) $newCustomerName),
+            'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+        ]);
+    }
     /**
      * Create line items on a new transaction, grouping duplicate products and enforcing active status.
      *

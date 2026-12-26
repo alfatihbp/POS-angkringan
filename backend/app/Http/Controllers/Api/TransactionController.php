@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Customer;
+use App\Http\Requests\KasbonTransactionRequest;
+use App\Http\Requests\PayTransactionRequest;
+use App\Http\Requests\StoreTransactionRequest;
+use App\Http\Requests\UpdateTransactionItemsRequest;
 use App\Models\Transaction;
 use App\Services\TransactionService;
 use Illuminate\Http\JsonResponse;
@@ -41,28 +44,37 @@ class TransactionController extends Controller
     }
 
     /**
-     * Open a new customer bill with snapshotted product names and prices.
+     * Create a transaction as open bill, direct paid, or direct kasbon with snapshotted item prices.
      */
-    public function store(Request $request): JsonResponse
+    public function store(StoreTransactionRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:255'],
-            'guest_count' => ['sometimes', 'integer', 'min:1'],
-            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-            'items.*.qty' => ['required', 'integer', 'min:1'],
-        ]);
+        $validated = $request->validated();
+        $status = $validated['status'] ?? 'open';
 
-        $transaction = DB::transaction(function () use ($validated) {
+        $transaction = DB::transaction(function () use ($validated, $status) {
+            $customerId = $validated['customer_id'] ?? null;
+            $rawCustomerName = trim((string) ($validated['customer_name'] ?? ''));
+
+            if ($status === 'kasbon') {
+                $customer = $this->transactionService->resolveKasbonCustomer(
+                    $customerId,
+                    $validated['new_customer_name'] ?? null,
+                    $validated['note'] ?? null,
+                );
+                $customerId = $customer->id;
+                $customerName = $customer->name;
+            } else {
+                $customerName = $rawCustomerName !== '' ? $rawCustomerName : 'Pelanggan Umum';
+            }
+
             $transaction = Transaction::create([
-                'customer_id' => $validated['customer_id'] ?? null,
-                'customer_name' => trim($validated['customer_name']),
+                'customer_id' => $customerId,
+                'customer_name' => $customerName,
                 'guest_count' => $validated['guest_count'] ?? 1,
-                'status' => 'open',
-                'payment_method' => null,
+                'status' => $status,
+                'payment_method' => $status === 'paid' ? $validated['payment_method'] : null,
                 'total_amount' => 0,
-                'paid_at' => null,
+                'paid_at' => $status === 'paid' ? now() : null,
             ]);
 
             $this->transactionService->createInitialItems($transaction, $validated['items']);
@@ -70,8 +82,14 @@ class TransactionController extends Controller
             return $transaction->fresh(['items', 'customer:id,name,note']);
         });
 
+        $message = match ($status) {
+            'paid' => 'Transaksi berhasil dibayar.',
+            'kasbon' => 'Transaksi berhasil dicatat ke kasbon.',
+            default => 'Nota baru berhasil dibuat.',
+        };
+
         return response()->json([
-            'message' => 'Nota baru berhasil dibuat.',
+            'message' => $message,
             'data' => $transaction,
         ], 201);
     }
@@ -79,9 +97,9 @@ class TransactionController extends Controller
     /**
      * Add, modify, or remove (qty = 0) items on an open bill.
      */
-    public function updateItems(Request $request, int $id): JsonResponse
+    public function updateItems(UpdateTransactionItemsRequest $request, int $id): JsonResponse
     {
-        $itemsPayload = $this->validateItemUpdates($request);
+        $itemsPayload = $request->normalizedItems();
 
         $transaction = DB::transaction(function () use ($id, $itemsPayload) {
             $transaction = Transaction::lockForUpdate()->findOrFail($id);
@@ -106,11 +124,9 @@ class TransactionController extends Controller
     /**
      * Settle an open bill immediately via tunai or qris.
      */
-    public function pay(Request $request, int $id): JsonResponse
+    public function pay(PayTransactionRequest $request, int $id): JsonResponse
     {
-        $validated = $request->validate([
-            'payment_method' => ['required', 'in:tunai,qris'],
-        ]);
+        $validated = $request->validated();
 
         $transaction = DB::transaction(function () use ($id, $validated) {
             $transaction = Transaction::lockForUpdate()->findOrFail($id);
@@ -148,19 +164,9 @@ class TransactionController extends Controller
     /**
      * Move an open bill to kasbon, linking an existing customer or creating a new one.
      */
-    public function kasbon(Request $request, int $id): JsonResponse
+    public function kasbon(KasbonTransactionRequest $request, int $id): JsonResponse
     {
-        $validated = $request->validate([
-            'customer_id' => ['nullable', 'integer', 'exists:customers,id', 'required_without:new_customer_name'],
-            'new_customer_name' => ['nullable', 'string', 'max:255', 'required_without:customer_id'],
-            'note' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        if (! empty($validated['customer_id']) && ! empty($validated['new_customer_name'])) {
-            throw ValidationException::withMessages([
-                'customer_id' => ['Pilih customer yang sudah ada atau buat customer baru, jangan keduanya.'],
-            ]);
-        }
+        $validated = $request->validated();
 
         $transaction = DB::transaction(function () use ($id, $validated) {
             $transaction = Transaction::lockForUpdate()->findOrFail($id);
@@ -177,17 +183,17 @@ class TransactionController extends Controller
                 ]);
             }
 
-            $customer = ! empty($validated['customer_id'])
-                ? Customer::findOrFail($validated['customer_id'])
-                : Customer::create([
-                    'name' => trim($validated['new_customer_name']),
-                    'note' => isset($validated['note']) ? trim($validated['note']) : null,
-                ]);
+            $customer = $this->transactionService->resolveKasbonCustomer(
+                $validated['customer_id'] ?? null,
+                $validated['new_customer_name'] ?? null,
+                $validated['note'] ?? null,
+            );
 
             $total = $this->transactionService->recalculateTotal($transaction);
 
             $transaction->update([
                 'customer_id' => $customer->id,
+                'customer_name' => $customer->name,
                 'status' => 'kasbon',
                 'payment_method' => null,
                 'total_amount' => $total,
@@ -201,33 +207,5 @@ class TransactionController extends Controller
             'message' => 'Nota berhasil dipindahkan ke kasbon.',
             'data' => $transaction,
         ]);
-    }
-
-    /**
-     * Support both batch { items: [...] } and single-item { product_id, qty } payloads.
-     *
-     * @return array<int, array{product_id: int, qty: int}>
-     */
-    private function validateItemUpdates(Request $request): array
-    {
-        if ($request->has('items')) {
-            $validated = $request->validate([
-                'items' => ['required', 'array', 'min:1'],
-                'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
-                'items.*.qty' => ['required', 'integer', 'min:0'],
-            ]);
-
-            return $validated['items'];
-        }
-
-        $validated = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id'],
-            'qty' => ['required', 'integer', 'min:0'],
-        ]);
-
-        return [[
-            'product_id' => $validated['product_id'],
-            'qty' => $validated['qty'],
-        ]];
     }
 }

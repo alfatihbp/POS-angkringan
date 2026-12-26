@@ -8,7 +8,7 @@ import { LoginComponent } from './features/auth/login.component';
 import { KasirLayoutComponent } from './features/kasir/kasir-layout.component';
 import { KasirKasbonComponent } from './features/kasir/tabs/kasir-kasbon.component';
 import { KasirMenuComponent } from './features/kasir/tabs/kasir-menu.component';
-import { KasirPesananComponent } from './features/kasir/tabs/kasir-pesanan.component';
+import { KasirPosComponent } from './features/kasir/tabs/kasir-pos.component';
 
 export const routes: Routes = [
   {
@@ -23,7 +23,7 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        component: KasirPesananComponent,
+        component: KasirPosComponent,
       },
       {
         path: 'kasbon',

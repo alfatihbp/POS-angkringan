@@ -3,8 +3,8 @@
   "short_name": "Kasir Angkringan",
   "description": "Aplikasi kasir dan catatan kasbon Angkringan",
   "display": "standalone",
-  "theme_color": "#2563eb",
-  "background_color": "#f8fafc",
+  "theme_color": "#F59E0B",
+  "background_color": "#FFFBEB",
   "scope": "/",
   "start_url": "/",
   "icons": [

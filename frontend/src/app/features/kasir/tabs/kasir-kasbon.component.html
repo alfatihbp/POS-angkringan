@@ -1,0 +1,241 @@
+<section class="kasbon-page">
+  @if (toastMessage()) {
+    <div class="alert-success">{{ toastMessage() }}</div>
+  }
+
+  @if (!selectedDetail()) {
+    <header class="page-head">
+      <div>
+        <h1 class="page-title">Buku Utang</h1>
+        <p class="page-subtitle">Daftar pelanggan yang masih punya sisa utang kasbon</p>
+      </div>
+      <span class="debtor-count-badge">{{ customers().length }} orang</span>
+    </header>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.04 6.04a7.5 7.5 0 0 0 10.61 10.61Z"
+        />
+      </svg>
+      <input
+        type="search"
+        class="field-input search-input"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+        placeholder="Cari nama pelanggan..."
+      />
+    </div>
+
+    @if (loadingList()) {
+      <div class="kasbon-grid">
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="skeleton kasbon-skeleton"></div>
+        }
+      </div>
+    } @else if (filteredCustomers().length === 0) {
+      <div class="card empty-state">
+        <p class="empty-title">Tidak ada catatan utang</p>
+        <p class="empty-sub">
+          {{ searchTerm().trim() ? 'Nama pelanggan tidak ditemukan.' : 'Semua pelanggan kasbon sudah lunas.' }}
+        </p>
+      </div>
+    } @else {
+      <div class="kasbon-grid">
+        @for (cust of filteredCustomers(); track cust.id) {
+          <button type="button" class="card kasbon-card" (click)="openCustomer(cust.id)">
+            <div class="kasbon-card-info">
+              <h2 class="kasbon-card-name">{{ cust.name }}</h2>
+              <p class="kasbon-card-meta">
+                {{ cust.kasbon_transactions_count }} nota kasbon
+                @if (cust.note) {
+                  · {{ cust.note }}
+                }
+              </p>
+            </div>
+            <div class="kasbon-card-debt">
+              <span class="debt-label">Sisa Utang</span>
+              <span class="debt-value tabular-nums">{{ formatRupiah(cust.remaining_debt) }}</span>
+            </div>
+          </button>
+        }
+      </div>
+    }
+  } @else {
+    @let detail = selectedDetail()!;
+    <div class="detail-top">
+      <button type="button" class="btn btn-ghost btn-sm" (click)="backToList()">
+        &larr; Kembali
+      </button>
+    </div>
+
+    <div class="card detail-summary-card">
+      <div>
+        <h1 class="page-title">{{ detail.customer.name }}</h1>
+        @if (detail.customer.note) {
+          <p class="page-subtitle">{{ detail.customer.note }}</p>
+        }
+      </div>
+
+      <div class="summary-stats">
+        <div class="stat-box">
+          <span class="stat-label">Total Utang</span>
+          <strong class="stat-val tabular-nums">{{ formatRupiah(detail.total_kasbon) }}</strong>
+        </div>
+        <div class="stat-box is-paid">
+          <span class="stat-label">Sudah Dibayar</span>
+          <strong class="stat-val tabular-nums">{{ formatRupiah(detail.total_paid) }}</strong>
+        </div>
+        <div class="stat-box is-debt">
+          <span class="stat-label">Sisa Utang</span>
+          <strong class="stat-val tabular-nums">{{ formatRupiah(detail.remaining_debt) }}</strong>
+        </div>
+      </div>
+
+      @if (detail.remaining_debt > 0) {
+        <button type="button" class="btn btn-pay" (click)="openPayModal(detail)">
+          Bayar Kasbon
+        </button>
+      } @else {
+        <div class="alert-success" style="text-align: center">
+          Utang pelanggan ini sudah lunas.
+        </div>
+      }
+    </div>
+
+    <div class="detail-columns">
+      <section class="detail-section">
+        <h2 class="section-heading">Nota Kasbon ({{ detail.transactions.length }})</h2>
+        <div class="detail-list">
+          @for (tx of detail.transactions; track tx.id) {
+            <article class="card bill-card">
+              <div class="bill-head">
+                <div>
+                  <p class="bill-name">{{ tx.customer_name }}</p>
+                  <p class="bill-date">{{ formatDateTime(tx.created_at) }}</p>
+                </div>
+                <span class="bill-total tabular-nums">{{ formatRupiah(tx.total_amount) }}</span>
+              </div>
+
+              <div class="bill-items">
+                @for (item of tx.items; track item.id) {
+                  <div class="bill-item-row">
+                    <span>{{ item.product_name_snapshot }} &times;{{ item.qty }}</span>
+                    <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+
+      <section class="detail-section">
+        <h2 class="section-heading">Riwayat Cicilan ({{ detail.payments.length }})</h2>
+        @if (detail.payments.length === 0) {
+          <div class="card empty-state">Belum ada pembayaran cicilan.</div>
+        } @else {
+          <div class="card payment-log-card">
+            @for (p of detail.payments; track p.id) {
+              <div class="payment-log-row">
+                <div>
+                  <p class="payment-date">{{ formatDateTime(p.paid_at) }}</p>
+                  <span class="method-chip">{{ paymentMethodLabel(p.payment_method) }}</span>
+                </div>
+                <strong class="payment-amount tabular-nums">+ {{ formatRupiah(p.amount) }}</strong>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</section>
+
+@if (showPayModal() && selectedDetail(); as detail) {
+  <div class="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Bayar Kasbon</h2>
+          <p class="modal-subtitle">{{ detail.customer.name }}</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="closePayModal()">Tutup</button>
+      </div>
+
+      <div class="debt-banner">
+        <span>Total Sisa Utang</span>
+        <strong class="tabular-nums">{{ formatRupiah(detail.remaining_debt) }}</strong>
+      </div>
+
+      @if (modalError()) {
+        <div class="alert-error">{{ modalError() }}</div>
+      }
+
+      <div>
+        <div class="amount-head">
+          <label for="kasbonPayAmount" class="field-label" style="margin-bottom: 0">
+            Nominal Pembayaran
+          </label>
+          <button type="button" class="fill-full-btn" (click)="fillFullAmount(detail.remaining_debt)">
+            Isi Penuh
+          </button>
+        </div>
+
+        <input
+          id="kasbonPayAmount"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="detail.remaining_debt"
+          class="field-input tabular-nums"
+          [ngModel]="payAmountInput()"
+          (ngModelChange)="payAmountInput.set($event)"
+        />
+
+        <p class="amount-hint">
+          @if (remainingAfterPay() === 0) {
+            <span class="is-lunas">Utang akan langsung lunas.</span>
+          } @else if (remainingAfterPay() > 0) {
+            <span>Sisa utang setelah bayar: <strong class="tabular-nums">{{ formatRupiah(remainingAfterPay()) }}</strong></span>
+          } @else {
+            <span class="is-over">Nominal melebihi sisa utang.</span>
+          }
+        </p>
+      </div>
+
+      <div>
+        <span class="field-label">Cara Bayar</span>
+        <div class="method-grid">
+          <button
+            type="button"
+            class="method-choice"
+            [class.is-selected]="payMethod() === 'tunai'"
+            (click)="payMethod.set('tunai')"
+          >
+            Tunai (Cash)
+          </button>
+          <button
+            type="button"
+            class="method-choice"
+            [class.is-selected]="payMethod() === 'qris'"
+            (click)="payMethod.set('qris')"
+          >
+            QRIS
+          </button>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-pay"
+        [disabled]="saving()"
+        (click)="submitKasbonPayment(detail)"
+      >
+        {{ saving() ? 'Menyimpan...' : 'Simpan Pembayaran' }}
+      </button>
+    </div>
+  </div>
+}

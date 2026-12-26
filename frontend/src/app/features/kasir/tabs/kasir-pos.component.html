@@ -1,0 +1,446 @@
+<div class="pos-layout" [class.has-mobile-bar]="totalQty() > 0">
+  <!-- LEFT COLUMN: Catalog & Filters -->
+  <section class="pos-catalog">
+    <div class="catalog-sticky-bar">
+      @if (toastMessage()) {
+        <div class="alert-success">{{ toastMessage() }}</div>
+      }
+
+      <div class="catalog-controls">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.04 6.04a7.5 7.5 0 0 0 10.61 10.61Z"
+            />
+          </svg>
+          <input
+            type="search"
+            class="field-input search-input"
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event)"
+            placeholder="Cari menu (gorengan, nasi kucing, jahe)..."
+          />
+        </div>
+
+        <div class="pill-row">
+          @for (tab of categories; track tab.value) {
+            <button
+              type="button"
+              class="pill-btn"
+              [class.is-active]="selectedCategory() === tab.value"
+              (click)="selectedCategory.set(tab.value)"
+            >
+              {{ tab.label }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="catalog-body">
+      @if (loadingProducts()) {
+        <div class="menu-grid">
+          @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) {
+            <div class="skeleton menu-skeleton"></div>
+          }
+        </div>
+      } @else if (filteredProducts().length === 0) {
+        <div class="card empty-menu">
+          <p class="empty-menu-title">Menu tidak ditemukan</p>
+          <p class="empty-menu-sub">Coba kata kunci atau kategori lain.</p>
+        </div>
+      } @else {
+        <div class="menu-grid">
+          @for (product of filteredProducts(); track product.id) {
+            @let qty = qtyFor(product.id);
+            <article
+              role="button"
+              tabindex="0"
+              class="menu-card"
+              [class.is-selected]="qty > 0"
+              (click)="increment(product)"
+              (keydown.enter)="increment(product)"
+              (keydown.space)="increment(product); $event.preventDefault()"
+            >
+              <div class="menu-card-top">
+                <span class="menu-category">{{ categoryLabel(product.category) }}</span>
+                @if (qty > 0) {
+                  <span class="menu-qty-badge tabular-nums">{{ qty }}</span>
+                }
+              </div>
+
+              <h2 class="menu-name">{{ product.name }}</h2>
+
+              <div class="menu-card-bottom">
+                <span class="menu-price tabular-nums">{{ formatRupiah(product.price) }}</span>
+
+                @if (qty > 0) {
+                  <button
+                    type="button"
+                    class="menu-minus-btn"
+                    aria-label="Kurangi jumlah"
+                    (click)="decrement(product.id, $event)"
+                  >
+                    &minus;
+                  </button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN (Desktop >= 1024px): Sticky Cart Panel -->
+  <aside class="cart-panel" aria-label="Ringkasan Pesanan">
+    <ng-container *ngTemplateOutlet="cartBody; context: { isDrawer: false }" />
+  </aside>
+</div>
+
+<!-- MOBILE / TABLET STICKY CART BAR (< 1024px) -->
+@if (totalQty() > 0) {
+  <div class="mobile-cart-bar-wrap">
+    <button type="button" class="mobile-cart-bar" (click)="openMobileDrawer()">
+      <div class="mobile-cart-summary">
+        <span class="mobile-cart-count tabular-nums">{{ totalQty() }} porsi</span>
+        <span class="mobile-cart-total tabular-nums">{{ formatRupiah(totalAmount()) }}</span>
+      </div>
+      <span class="mobile-cart-cta">Lihat Pesanan &rarr;</span>
+    </button>
+  </div>
+}
+
+<!-- MOBILE / TABLET SLIDE-UP DRAWER (< 1024px) -->
+@if (showMobileDrawer()) {
+  <div class="drawer-overlay" (click)="closeMobileDrawer()">
+    <div class="drawer-sheet" (click)="$event.stopPropagation()">
+      <ng-container *ngTemplateOutlet="cartBody; context: { isDrawer: true }" />
+    </div>
+  </div>
+}
+
+<!-- SHARED CART CONTENT TEMPLATE -->
+<ng-template #cartBody let-isDrawer="isDrawer">
+  <div class="cart-header">
+    <div>
+      <h2 class="cart-title">Pesanan</h2>
+      <p class="cart-count tabular-nums">{{ totalQty() }} porsi dipilih</p>
+    </div>
+
+    <div class="cart-header-actions">
+      @if (totalQty() > 0) {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="clearCart()">Kosongkan</button>
+      }
+      @if (isDrawer) {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="closeMobileDrawer()">Tutup</button>
+      }
+    </div>
+  </div>
+
+  <!-- Guest Count Stepper -->
+  <div class="guest-stepper">
+    <span class="guest-label">Jumlah Orang</span>
+    <div class="guest-controls">
+      <button
+        type="button"
+        class="stepper-btn"
+        [disabled]="guestCount() <= 1"
+        (click)="adjustGuestCount(-1)"
+      >
+        &minus;
+      </button>
+      <span class="guest-value tabular-nums">{{ guestCount() }}</span>
+      <button type="button" class="stepper-btn" (click)="adjustGuestCount(1)">+</button>
+    </div>
+  </div>
+
+  <!-- Cart Items List -->
+  <div class="cart-items-scroll">
+    @if (cartItems().length === 0) {
+      <div class="cart-empty">
+        <p class="cart-empty-title">Keranjang masih kosong</p>
+        <p class="cart-empty-sub">Ketuk kartu menu di samping untuk menambah pesanan.</p>
+      </div>
+    } @else {
+      @for (entry of cartItems(); track entry.product.id) {
+        <div class="cart-item-row">
+          <div class="cart-item-info">
+            <p class="cart-item-name">{{ entry.product.name }}</p>
+            <p class="cart-item-price tabular-nums">{{ formatRupiah(entry.product.price) }}</p>
+          </div>
+
+          <div class="cart-item-controls">
+            <button
+              type="button"
+              class="mini-qty-btn"
+              aria-label="Kurangi"
+              (click)="decrement(entry.product.id)"
+            >
+              &minus;
+            </button>
+            <span class="mini-qty-val tabular-nums">{{ entry.qty }}</span>
+            <button
+              type="button"
+              class="mini-qty-btn"
+              aria-label="Tambah"
+              (click)="increment(entry.product)"
+            >
+              +
+            </button>
+          </div>
+
+          <span class="cart-item-subtotal tabular-nums">{{ formatRupiah(entry.subtotal) }}</span>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Cart Footer Totals & Checkout Buttons -->
+  <div class="cart-footer">
+    <div class="cart-total-row">
+      <span class="cart-total-label">Total Tagihan</span>
+      <span class="cart-total-value tabular-nums">{{ formatRupiah(totalAmount()) }}</span>
+    </div>
+
+    <div class="cart-action-grid">
+      <button
+        type="button"
+        class="btn btn-pay"
+        [disabled]="totalQty() === 0"
+        (click)="openPayModal()"
+      >
+        Bayar
+      </button>
+      <button
+        type="button"
+        class="btn btn-kasbon"
+        [disabled]="totalQty() === 0"
+        (click)="openKasbonModal()"
+      >
+        Catat Kasbon
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<!-- MODAL BAYAR -->
+@if (showPayModal()) {
+  <div class="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Terima Pembayaran</h2>
+          <p class="modal-subtitle">{{ totalQty() }} porsi · {{ guestCount() }} orang</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="closePayModal()">Tutup</button>
+      </div>
+
+      <div class="pay-total-box">
+        <span class="pay-total-label">Total yang harus dibayar</span>
+        <span class="pay-total-amount tabular-nums">{{ formatRupiah(totalAmount()) }}</span>
+      </div>
+
+      @if (actionError()) {
+        <div class="alert-error">{{ actionError() }}</div>
+      }
+
+      <div>
+        <span class="field-label">Cara Bayar</span>
+        <div class="method-grid">
+          <button
+            type="button"
+            class="method-choice"
+            [class.is-selected]="payMethod() === 'tunai'"
+            (click)="payMethod.set('tunai')"
+          >
+            Tunai (Cash)
+          </button>
+          <button
+            type="button"
+            class="method-choice"
+            [class.is-selected]="payMethod() === 'qris'"
+            (click)="payMethod.set('qris')"
+          >
+            QRIS
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label for="payCustomerName" class="field-label">
+          Nama Pelanggan <span class="optional-hint">(opsional)</span>
+        </label>
+        <input
+          id="payCustomerName"
+          type="text"
+          class="field-input"
+          [(ngModel)]="payCustomerName"
+          placeholder="Kosongkan untuk Pelanggan Umum"
+        />
+      </div>
+
+      @if (payMethod() === 'tunai') {
+        <div class="cash-calc-box">
+          <label for="cashReceived" class="field-label">
+            Uang Diterima <span class="optional-hint">(opsional, hitung kembalian)</span>
+          </label>
+          <input
+            id="cashReceived"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            class="field-input tabular-nums"
+            [ngModel]="cashReceivedInput()"
+            (ngModelChange)="cashReceivedInput.set($event + '')"
+            placeholder="Contoh: 20000"
+          />
+
+          <div class="quick-cash-row">
+            <button type="button" class="quick-cash-chip" (click)="setQuickCash(totalAmount())">
+              Uang Pas
+            </button>
+            @for (nominal of [10000, 20000, 50000, 100000]; track nominal) {
+              <button type="button" class="quick-cash-chip tabular-nums" (click)="setQuickCash(nominal)">
+                {{ formatRupiah(nominal) }}
+              </button>
+            }
+          </div>
+
+          @if (changeAmount() !== null) {
+            @if (changeAmount()! >= 0) {
+              <div class="change-row is-ok">
+                <span>Kembalian</span>
+                <strong class="tabular-nums">{{ formatRupiah(changeAmount()!) }}</strong>
+              </div>
+            } @else {
+              <div class="change-row is-short">
+                <span>Masih kurang</span>
+                <strong class="tabular-nums">{{ formatRupiah(-changeAmount()!) }}</strong>
+              </div>
+            }
+          }
+        </div>
+      }
+
+      <button type="button" class="btn btn-pay" [disabled]="saving()" (click)="confirmPay()">
+        {{ saving() ? 'Menyimpan...' : 'Selesai & Lunas' }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- MODAL CATAT KASBON -->
+@if (showKasbonModal()) {
+  <div class="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Catat ke Kasbon</h2>
+          <p class="modal-subtitle">Total nota: {{ formatRupiah(totalAmount()) }} · {{ guestCount() }} orang</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="closeKasbonModal()">Tutup</button>
+      </div>
+
+      @if (actionError()) {
+        <div class="alert-error">{{ actionError() }}</div>
+      }
+
+      @if (kasbonCustomerMode() === 'existing') {
+        <div class="kasbon-select-box">
+          <div class="kasbon-select-head">
+            <span class="field-label" style="margin-bottom: 0">Pilih Pelanggan (Wajib)</span>
+            <button type="button" class="new-customer-btn" (click)="switchToNewCustomer()">
+              + Pelanggan Baru
+            </button>
+          </div>
+
+          <input
+            type="search"
+            class="field-input"
+            [ngModel]="customerSearch()"
+            (ngModelChange)="customerSearch.set($event)"
+            placeholder="Cari nama pelanggan..."
+          />
+
+          <div class="customer-list">
+            @if (loadingCustomers()) {
+              <p class="customer-empty">Memuat daftar pelanggan...</p>
+            } @else if (filteredCustomers().length === 0) {
+              <div class="customer-empty-box">
+                <p class="customer-empty">Pelanggan tidak ditemukan.</p>
+                <button type="button" class="btn btn-kasbon btn-sm" (click)="switchToNewCustomer()">
+                  + Buat Pelanggan Baru
+                </button>
+              </div>
+            } @else {
+              @for (cust of filteredCustomers(); track cust.id) {
+                <button
+                  type="button"
+                  class="customer-option"
+                  [class.is-selected]="selectedCustomerId() === cust.id"
+                  (click)="selectedCustomerId.set(cust.id)"
+                >
+                  <div class="customer-option-info">
+                    <span class="customer-option-name">{{ cust.name }}</span>
+                    @if (cust.note) {
+                      <span class="customer-option-note">{{ cust.note }}</span>
+                    }
+                  </div>
+                  @if (selectedCustomerId() === cust.id) {
+                    <span class="customer-selected-tag">Dipilih</span>
+                  }
+                </button>
+              }
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="kasbon-new-box">
+          <div class="kasbon-select-head">
+            <span class="field-label" style="margin-bottom: 0">Pelanggan Baru</span>
+            @if (existingCustomers().length > 0) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="kasbonCustomerMode.set('existing'); actionError.set(null)"
+              >
+                Pilih dari daftar lama
+              </button>
+            }
+          </div>
+
+          <div>
+            <label for="kasbonNewName" class="field-label">Nama Pelanggan</label>
+            <input
+              id="kasbonNewName"
+              type="text"
+              class="field-input"
+              [(ngModel)]="kasbonNewName"
+              placeholder="Contoh: Pak Joko"
+            />
+          </div>
+
+          <div>
+            <label for="kasbonNewNote" class="field-label">
+              Catatan <span class="optional-hint">(opsional)</span>
+            </label>
+            <input
+              id="kasbonNewNote"
+              type="text"
+              class="field-input"
+              [(ngModel)]="kasbonNewNote"
+              placeholder="Contoh: Bengkel sebelah"
+            />
+          </div>
+        </div>
+      }
+
+      <button type="button" class="btn btn-kasbon" [disabled]="saving()" (click)="confirmKasbon()">
+        {{ saving() ? 'Menyimpan...' : 'Simpan ke Kasbon' }}
+      </button>
+    </div>
+  </div>
+}

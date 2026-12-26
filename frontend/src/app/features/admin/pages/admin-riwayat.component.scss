@@ -1,0 +1,458 @@
+.riwayat-page {
+  width: 100%;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+
+  @media (min-width: 1024px) {
+    padding: 1.5rem;
+  }
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.page-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.tab-switch {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35rem;
+  max-width: 26rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.tab-btn {
+  height: 2.65rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &.is-active {
+    background-color: var(--accent-primary);
+    color: var(--accent-on-primary);
+  }
+}
+
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.row-skeleton {
+  height: 4rem;
+}
+
+.filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.search-field {
+  flex: 1;
+  max-width: 24rem;
+}
+
+.empty-state {
+  padding: 2rem 1.25rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+/* Horizontally Scrollable Table */
+.table-card {
+  overflow: hidden;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.history-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+
+  th {
+    padding: 0.85rem 1rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    background-color: var(--bg-surface-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+  }
+}
+
+.history-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+
+  &:hover {
+    background-color: var(--bg-surface-muted);
+  }
+
+  &:last-child td {
+    border-bottom: none;
+  }
+}
+
+.time-main {
+  display: block;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.time-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.customer-cell {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.total-cell {
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-paid {
+    background-color: var(--action-pay-soft);
+    color: var(--action-pay-text);
+  }
+
+  &.is-kasbon {
+    background-color: var(--action-kasbon-soft);
+    color: var(--action-kasbon-text);
+  }
+
+  &.is-open {
+    background-color: var(--accent-primary-soft);
+    color: var(--text-accent);
+  }
+}
+
+.detail-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0.25rem 0.4rem;
+  color: var(--text-accent);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Kasbon & Cicilan Columns */
+.kasbon-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.kasbon-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.col-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.badge-kasbon,
+.badge-paid {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.badge-kasbon {
+  background-color: var(--action-kasbon-soft);
+  color: var(--action-kasbon-text);
+}
+
+.badge-paid {
+  background-color: var(--action-pay-soft);
+  color: var(--action-pay-text);
+}
+
+.col-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.debtor-card {
+  width: 100%;
+  text-align: left;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--action-kasbon-border);
+  }
+}
+
+.debtor-info {
+  min-width: 0;
+}
+
+.debtor-name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.debtor-meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.debtor-amount {
+  text-align: right;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.debtor-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.debtor-val {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--action-kasbon);
+}
+
+.log-card {
+  overflow: hidden;
+}
+
+.log-row {
+  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+}
+
+.log-info {
+  min-width: 0;
+}
+
+.log-name {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.log-meta {
+  margin-top: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.method-chip {
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.35rem;
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.log-amount {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--action-pay);
+  flex-shrink: 0;
+}
+
+/* Modals */
+.items-box {
+  overflow: hidden;
+}
+
+.item-row {
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+}
+
+.item-name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.item-qty {
+  margin: 0.15rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.modal-total-bar {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+
+  strong {
+    font-size: 1.2rem;
+  }
+}
+
+.kasbon-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.stat-pill {
+  padding: 0.6rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-subtle);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.7rem;
+
+  strong {
+    font-size: 0.82rem;
+  }
+
+  &.is-paid {
+    background-color: var(--action-pay-soft);
+    color: var(--action-pay-text);
+  }
+
+  &.is-debt {
+    background-color: var(--action-kasbon-soft);
+    color: var(--action-kasbon-text);
+  }
+}
+
+.kasbon-bills-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bills-heading {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bill-mini {
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.bill-mini-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+
+  strong {
+    color: var(--action-kasbon);
+  }
+}
+
+.bill-mini-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}

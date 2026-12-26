@@ -223,4 +223,122 @@ class TransactionAndKasbonApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
     }
+
+    public function test_direct_paid_transaction_defaults_customer_name_and_requires_payment_method(): void
+    {
+        // Paid without payment_method -> 422
+        $this->postJson('/api/transactions', [
+            'status' => 'paid',
+            'items' => [
+                ['product_id' => $this->gorengan->id, 'qty' => 2],
+            ],
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['payment_method']);
+
+        // Paid with empty/null customer_name -> defaults to "Pelanggan Umum" and guest_count = 1
+        $res = $this->postJson('/api/transactions', [
+            'status' => 'paid',
+            'payment_method' => 'tunai',
+            'customer_name' => null,
+            'items' => [
+                ['product_id' => $this->gorengan->id, 'qty' => 3], // 3000
+                ['product_id' => $this->jahe->id, 'qty' => 1], // 4000
+            ],
+        ]);
+
+        $res->assertCreated()
+            ->assertJsonPath('data.status', 'paid')
+            ->assertJsonPath('data.customer_name', 'Pelanggan Umum')
+            ->assertJsonPath('data.guest_count', 1)
+            ->assertJsonPath('data.payment_method', 'tunai')
+            ->assertJsonPath('data.total_amount', 7000)
+            ->assertJsonCount(2, 'data.items');
+
+        $this->assertNotNull($res->json('data.paid_at'));
+
+        // Paid with custom customer_name and guest_count
+        $customRes = $this->postJson('/api/transactions', [
+            'status' => 'paid',
+            'payment_method' => 'qris',
+            'customer_name' => 'Mbak Sari',
+            'guest_count' => 3,
+            'items' => [
+                ['product_id' => $this->jahe->id, 'qty' => 2], // 8000
+            ],
+        ]);
+
+        $customRes->assertCreated()
+            ->assertJsonPath('data.customer_name', 'Mbak Sari')
+            ->assertJsonPath('data.guest_count', 3)
+            ->assertJsonPath('data.payment_method', 'qris')
+            ->assertJsonPath('data.total_amount', 8000);
+    }
+
+    public function test_direct_kasbon_transaction_creates_or_links_customer_and_rolls_back_on_error(): void
+    {
+        // Kasbon without customer_id or new_customer_name -> 422
+        $this->postJson('/api/transactions', [
+            'status' => 'kasbon',
+            'items' => [
+                ['product_id' => $this->gorengan->id, 'qty' => 1],
+            ],
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['customer_id']);
+
+        // Rollback check: inactive item must also roll back new customer creation
+        $this->postJson('/api/transactions', [
+            'status' => 'kasbon',
+            'new_customer_name' => 'Pelanggan Gagal',
+            'items' => [
+                ['product_id' => $this->inactiveSnack->id, 'qty' => 1],
+            ],
+        ])->assertStatus(422);
+
+        $this->assertDatabaseMissing('customers', ['name' => 'Pelanggan Gagal']);
+
+        // Direct kasbon with new customer
+        $newKasbonRes = $this->postJson('/api/transactions', [
+            'status' => 'kasbon',
+            'new_customer_name' => 'Bang Anton',
+            'note' => 'Kios pulsa',
+            'guest_count' => 2,
+            'items' => [
+                ['product_id' => $this->jahe->id, 'qty' => 2], // 8000
+            ],
+        ]);
+
+        $newKasbonRes->assertCreated()
+            ->assertJsonPath('data.status', 'kasbon')
+            ->assertJsonPath('data.customer_name', 'Bang Anton')
+            ->assertJsonPath('data.guest_count', 2)
+            ->assertJsonPath('data.payment_method', null)
+            ->assertJsonPath('data.paid_at', null)
+            ->assertJsonPath('data.total_amount', 8000)
+            ->assertJsonPath('data.customer.name', 'Bang Anton');
+
+        $customerId = $newKasbonRes->json('data.customer_id');
+
+        // Direct kasbon with existing customer_id overrides/sets customer_name to that customer's name
+        $existingKasbonRes = $this->postJson('/api/transactions', [
+            'status' => 'kasbon',
+            'customer_id' => $customerId,
+            'customer_name' => 'Nama Sementara',
+            'items' => [
+                ['product_id' => $this->gorengan->id, 'qty' => 4], // 4000
+            ],
+        ]);
+
+        $existingKasbonRes->assertCreated()
+            ->assertJsonPath('data.status', 'kasbon')
+            ->assertJsonPath('data.customer_id', $customerId)
+            ->assertJsonPath('data.customer_name', 'Bang Anton')
+            ->assertJsonPath('data.total_amount', 4000);
+
+        // Verify accumulated debt in kasbon summary
+        $this->getJson('/api/kasbon/customers')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $customerId)
+            ->assertJsonPath('data.0.remaining_debt', 12000);
+    }
 }

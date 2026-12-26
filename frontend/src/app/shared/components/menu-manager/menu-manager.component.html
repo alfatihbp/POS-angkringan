@@ -1,0 +1,161 @@
+<section class="menu-page">
+  @if (toastMessage()) {
+    <div class="alert-success">{{ toastMessage() }}</div>
+  }
+
+  <header class="page-head">
+    <div>
+      <h1 class="page-title">Kelola Menu</h1>
+      <p class="page-subtitle">Ubah harga atau matikan menu yang sedang habis</p>
+    </div>
+
+    <button type="button" class="btn btn-primary btn-sm" (click)="openCreateModal()">
+      + Tambah Menu
+    </button>
+  </header>
+
+  <div class="filter-bar">
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.04 6.04a7.5 7.5 0 0 0 10.61 10.61Z"
+        />
+      </svg>
+      <input
+        type="search"
+        class="field-input search-input"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+        placeholder="Cari nama menu..."
+      />
+    </div>
+
+    <div class="pill-row">
+      @for (tab of categories; track tab.value) {
+        <button
+          type="button"
+          class="pill-btn"
+          [class.is-active]="selectedCategory() === tab.value"
+          (click)="selectedCategory.set(tab.value)"
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="manage-grid">
+      @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+        <div class="skeleton manage-skeleton"></div>
+      }
+    </div>
+  } @else if (filteredProducts().length === 0) {
+    <div class="card empty-state">Menu tidak ditemukan.</div>
+  } @else {
+    <div class="manage-grid">
+      @for (product of filteredProducts(); track product.id) {
+        <article class="card manage-card" [class.is-inactive]="!product.is_active">
+          <div class="manage-info">
+            <div class="manage-title-row">
+              <h2 class="manage-name">{{ product.name }}</h2>
+              <span class="category-chip">{{ categoryLabel(product.category) }}</span>
+            </div>
+
+            <p class="manage-price tabular-nums">{{ formatRupiah(product.price) }}</p>
+
+            @if (product.updated_by_name) {
+              <p class="manage-audit">
+                @if (showUpdatedDate() && product.updated_at) {
+                  Terakhir diubah oleh {{ product.updated_by_name }} pada {{ formatDateTime(product.updated_at) }}
+                } @else {
+                  Diubah oleh {{ product.updated_by_name }}
+                }
+              </p>
+            }
+          </div>
+
+          <div class="manage-actions">
+            <button
+              type="button"
+              class="status-toggle"
+              [class.is-on]="product.is_active"
+              [disabled]="togglingId() === product.id"
+              (click)="toggleActive(product)"
+            >
+              {{ product.is_active ? 'Aktif' : 'Nonaktif' }}
+            </button>
+
+            <button type="button" class="edit-btn" (click)="openEditModal(product)">
+              Edit
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+@if (showFormModal()) {
+  <div class="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">{{ editingProduct() ? 'Ubah Menu' : 'Tambah Menu Baru' }}</h2>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="closeFormModal()">Tutup</button>
+      </div>
+
+      @if (formError()) {
+        <div class="alert-error">{{ formError() }}</div>
+      }
+
+      <div>
+        <label for="menuName" class="field-label">Nama Menu</label>
+        <input
+          id="menuName"
+          type="text"
+          class="field-input"
+          [(ngModel)]="formName"
+          placeholder="Contoh: Sate Telur Puyuh"
+        />
+      </div>
+
+      <div>
+        <span class="field-label">Kategori</span>
+        <div class="category-picker">
+          @for (cat of productCategories; track cat.value) {
+            <button
+              type="button"
+              class="category-choice"
+              [class.is-selected]="formCategory() === cat.value"
+              (click)="formCategory.set(cat.value)"
+            >
+              {{ cat.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label for="menuPrice" class="field-label">Harga (Rp)</label>
+        <input
+          id="menuPrice"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          class="field-input tabular-nums"
+          [(ngModel)]="formPrice"
+          placeholder="Contoh: 3000"
+        />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" (click)="closeFormModal()">Batal</button>
+        <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="saveProduct()">
+          {{ saving() ? 'Menyimpan...' : 'Simpan Menu' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

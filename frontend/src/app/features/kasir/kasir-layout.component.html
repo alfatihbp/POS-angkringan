@@ -1,0 +1,86 @@
+<div class="kasir-shell">
+  <!-- Full-width Sticky Top Header -->
+  <header class="kasir-header">
+    <div class="header-brand">
+      <div class="header-logo">A</div>
+      <div class="header-identity">
+        <p class="header-title">Kasir Angkringan</p>
+        <p class="header-subtitle">
+          {{ authService.user()?.name }} · {{ authService.role() === 'admin' ? 'Admin' : 'Kasir' }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Desktop Navigation Links (>= 1024px) -->
+    <nav aria-label="Navigasi Kasir Desktop" class="header-nav">
+      <a
+        routerLink="/kasir"
+        routerLinkActive="is-active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="header-nav-link"
+      >
+        Kasir
+      </a>
+      <a routerLink="/kasir/kasbon" routerLinkActive="is-active" class="header-nav-link">
+        Kasbon
+      </a>
+      <a routerLink="/kasir/menu" routerLinkActive="is-active" class="header-nav-link">
+        Menu
+      </a>
+    </nav>
+
+    <div class="header-actions">
+      <app-theme-toggle />
+
+      @if (authService.role() === 'admin') {
+        <a routerLink="/admin" class="btn btn-ghost btn-sm">Admin</a>
+      }
+
+      <button type="button" class="btn btn-danger-outline btn-sm" (click)="logout()">
+        Keluar
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="kasir-main">
+    <router-outlet />
+  </main>
+
+  <!-- Mobile / Tablet Portrait Bottom Navigation Bar (< 1024px) -->
+  <nav aria-label="Navigasi Kasir Mobile" class="bottom-nav">
+    <a
+      routerLink="/kasir"
+      routerLinkActive="is-active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      class="bottom-nav-item"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+        />
+      </svg>
+      <span>Kasir</span>
+    </a>
+
+    <a routerLink="/kasir/kasbon" routerLinkActive="is-active" class="bottom-nav-item is-kasbon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"
+        />
+      </svg>
+      <span>Kasbon</span>
+    </a>
+
+    <a routerLink="/kasir/menu" routerLinkActive="is-active" class="bottom-nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+      </svg>
+      <span>Menu</span>
+    </a>
+  </nav>
+</div>
