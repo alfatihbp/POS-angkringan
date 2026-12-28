@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\KasbonController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\TransactionController;
@@ -42,6 +43,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/kasbon/customers', [KasbonController::class, 'customers']);
         Route::get('/kasbon/customers/{id}', [KasbonController::class, 'showCustomer']);
         Route::post('/kasbon/customers/{id}/pay', [KasbonController::class, 'pay']);
+
+        // Expenses
+        Route::get('/expenses', [ExpenseController::class, 'index']);
+        Route::post('/expenses', [ExpenseController::class, 'store']);
+        Route::delete('/expenses/{id}', [ExpenseController::class, 'destroy']);
     });
 
     Route::middleware('role:admin')->prefix('admin')->group(function () {

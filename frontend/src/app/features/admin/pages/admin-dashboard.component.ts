@@ -1,13 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AdminDashboardResponse, DashboardRangePreset } from '../../../core/models/pos.models';
+import {
+  AdminDashboardResponse,
+  DashboardRangePreset,
+  Expense,
+} from '../../../core/models/pos.models';
 import { PosApiService } from '../../../core/services/pos-api.service';
-import { formatDateShort, formatRupiah } from '../../../core/utils/format.util';
+import { todayIsoDate } from '../../../core/utils/date-range.util';
+import { formatDateShort, formatRecapDate, formatRupiah } from '../../../core/utils/format.util';
+import { ExpenseFormComponent } from '../../../shared/components/expense-form/expense-form.component';
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [FormsModule],
+  imports: [FormsModule, ExpenseFormComponent],
   templateUrl: './admin-dashboard.component.html',
   styleUrl: './admin-dashboard.component.scss',
 })
@@ -22,12 +28,14 @@ export class AdminDashboardComponent implements OnInit {
 
   readonly activeMode = signal<DashboardRangePreset | 'custom'>('today');
   readonly showCustomPicker = signal(false);
-  startDate = this.todayIso();
-  endDate = this.todayIso();
+  startDate = todayIsoDate();
+  endDate = todayIsoDate();
 
   readonly dashboard = signal<AdminDashboardResponse | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly toastMessage = signal<string | null>(null);
+  readonly showExpenseModal = signal(false);
 
   readonly periodLabel = computed(() => {
     const d = this.dashboard();
@@ -78,6 +86,29 @@ export class AdminDashboardComponent implements OnInit {
     });
   }
 
+  openExpenseModal(): void {
+    this.showExpenseModal.set(true);
+  }
+
+  closeExpenseModal(): void {
+    this.showExpenseModal.set(false);
+  }
+
+  onExpenseSaved(expense: Expense): void {
+    this.showExpenseModal.set(false);
+    this.showToast(`Pengeluaran "${expense.description}" berhasil dicatat.`);
+    this.reloadActivePeriod();
+  }
+
+  private reloadActivePeriod(): void {
+    const mode = this.activeMode();
+    if (mode === 'custom') {
+      this.applyCustomDates();
+    } else {
+      this.loadPreset(mode);
+    }
+  }
+
   private loadPreset(range: DashboardRangePreset): void {
     this.loading.set(true);
     this.errorMessage.set(null);
@@ -96,6 +127,15 @@ export class AdminDashboardComponent implements OnInit {
     });
   }
 
+  private showToast(message: string): void {
+    this.toastMessage.set(message);
+    setTimeout(() => {
+      if (this.toastMessage() === message) {
+        this.toastMessage.set(null);
+      }
+    }, 3500);
+  }
+
   private extractError(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
       return err.error?.message || 'Gagal memuat data dashboard.';
@@ -103,13 +143,6 @@ export class AdminDashboardComponent implements OnInit {
     return 'Gagal memuat data dashboard.';
   }
 
-  private todayIso(): string {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
   protected readonly formatRupiah = formatRupiah;
+  protected readonly formatRecapDate = formatRecapDate;
 }

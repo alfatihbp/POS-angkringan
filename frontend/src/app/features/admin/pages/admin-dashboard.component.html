@@ -2,13 +2,22 @@
   <header class="page-head">
     <div>
       <h1 class="page-title">Dashboard Pemilik</h1>
-      <p class="page-subtitle">Pantau pengunjung, uang masuk riil, dan catatan kasbon</p>
+      <p class="page-subtitle">Pantau pengunjung, pemasukan, pengeluaran, dan penghasilan bersih</p>
     </div>
 
-    @if (dashboard()) {
-      <span class="period-badge">Periode: {{ periodLabel() }}</span>
-    }
+    <div class="head-actions">
+      @if (dashboard()) {
+        <span class="period-badge">Periode: {{ periodLabel() }}</span>
+      }
+      <button type="button" class="btn btn-primary btn-sm" (click)="openExpenseModal()">
+        + Catat Pengeluaran
+      </button>
+    </div>
   </header>
+
+  @if (toastMessage()) {
+    <div class="alert-success">{{ toastMessage() }}</div>
+  }
 
   <div class="card filter-card">
     <div class="preset-row">
@@ -56,7 +65,7 @@
 
   @if (loading()) {
     <div class="kpi-grid">
-      @for (n of [1, 2, 3, 4]; track n) {
+      @for (n of [1, 2, 3, 4, 5, 6]; track n) {
         <div class="skeleton kpi-skeleton"></div>
       }
     </div>
@@ -93,7 +102,7 @@
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
-                d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"
+                d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
               />
             </svg>
           </span>
@@ -106,7 +115,61 @@
         </div>
       </article>
 
-      <!-- KPI 3: Kasbon Baru -->
+      <!-- KPI 3: Total Pengeluaran -->
+      <article class="card kpi-card is-expense">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Pengeluaran</span>
+          <span class="kpi-icon is-expense">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M2.25 6 9 12.75l4.286-4.286a11.948 11.948 0 0 1 4.306 6.43l.776 2.898m0 0 3.182-5.511m-3.182 5.51-5.511-3.181"
+              />
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-body">
+          <p class="kpi-value is-expense tabular-nums">{{ formatRupiah(kpi.total_expenses) }}</p>
+          <p class="kpi-note">Total belanja &amp; biaya periode ini</p>
+        </div>
+      </article>
+
+      <!-- KPI 4: Penghasilan Bersih -->
+      <article
+        class="card kpi-card"
+        [class.is-pay]="kpi.net_income >= 0"
+        [class.is-expense]="kpi.net_income < 0"
+      >
+        <div class="kpi-top">
+          <span class="kpi-label">Penghasilan Bersih</span>
+          <span
+            class="kpi-icon"
+            [class.is-pay]="kpi.net_income >= 0"
+            [class.is-expense]="kpi.net_income < 0"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"
+              />
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-body">
+          <p
+            class="kpi-value tabular-nums"
+            [class.is-pay]="kpi.net_income >= 0"
+            [class.is-expense]="kpi.net_income < 0"
+          >
+            {{ formatRupiah(kpi.net_income) }}
+          </p>
+          <p class="kpi-note">Uang Masuk Riil &minus; Total Pengeluaran</p>
+        </div>
+      </article>
+
+      <!-- KPI 5: Kasbon Baru -->
       <article class="card kpi-card">
         <div class="kpi-top">
           <span class="kpi-label">Kasbon Baru</span>
@@ -126,7 +189,7 @@
         </div>
       </article>
 
-      <!-- KPI 4: Total Piutang Aktif -->
+      <!-- KPI 6: Total Piutang Aktif -->
       <article class="card kpi-card is-kasbon">
         <div class="kpi-top">
           <span class="kpi-label">Total Piutang Aktif</span>
@@ -146,5 +209,87 @@
         </div>
       </article>
     </div>
+
+    <!-- Tabel Rekapan Harian -->
+    <section class="recap-section">
+      <div class="recap-head">
+        <div>
+          <h2 class="recap-title">Rekapan Harian</h2>
+          <p class="recap-subtitle">Rincian pemasukan, pengeluaran, dan hasil bersih per tanggal</p>
+        </div>
+        <span class="recap-days-badge">{{ kpi.daily_recap.length }} hari</span>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="recap-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th class="num-col">Pengunjung</th>
+                <th class="num-col">Pemasukan</th>
+                <th class="num-col">Pengeluaran</th>
+                <th class="num-col">Penghasilan Bersih</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of kpi.daily_recap; track row.date) {
+                <tr>
+                  <td class="date-cell">{{ formatRecapDate(row.date) }}</td>
+                  <td class="num-col tabular-nums">{{ row.visitors }} orang</td>
+                  <td class="num-col tabular-nums income-cell">{{ formatRupiah(row.real_income) }}</td>
+                  <td class="num-col tabular-nums expense-cell">{{ formatRupiah(row.total_expenses) }}</td>
+                  <td
+                    class="num-col tabular-nums net-cell"
+                    [class.is-positive]="row.net_income >= 0"
+                    [class.is-negative]="row.net_income < 0"
+                  >
+                    {{ formatRupiah(row.net_income) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr class="recap-total-row">
+                <td>Total Keseluruhan</td>
+                <td class="num-col tabular-nums">{{ kpi.total_visitors }} orang</td>
+                <td class="num-col tabular-nums income-cell">{{ formatRupiah(kpi.real_income) }}</td>
+                <td class="num-col tabular-nums expense-cell">{{ formatRupiah(kpi.total_expenses) }}</td>
+                <td
+                  class="num-col tabular-nums net-cell"
+                  [class.is-positive]="kpi.net_income >= 0"
+                  [class.is-negative]="kpi.net_income < 0"
+                >
+                  {{ formatRupiah(kpi.net_income) }}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
   }
 </section>
+
+<!-- Modal Catat Pengeluaran (Admin) -->
+@if (showExpenseModal()) {
+  <div class="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Catat Pengeluaran</h2>
+          <p class="modal-subtitle">Pengeluaran akan langsung mengurangi penghasilan bersih</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="closeExpenseModal()">
+          Tutup
+        </button>
+      </div>
+
+      <app-expense-form
+        [showDateInput]="true"
+        submitLabel="Simpan Pengeluaran"
+        (saved)="onExpenseSaved($event)"
+      />
+    </div>
+  </div>
+}

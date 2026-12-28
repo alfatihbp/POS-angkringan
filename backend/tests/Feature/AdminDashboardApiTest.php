@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Expense;
 use App\Models\KasbonPayment;
 use App\Models\Product;
 use App\Models\Transaction;
@@ -141,6 +142,31 @@ class AdminDashboardApiTest extends TestCase
             'paid_at' => null,
         ]);
 
+        // 8) Today expense 12,000 + expense 3 days ago 8,000 + expense 20 days ago 15,000
+        Expense::create([
+            'description' => 'Gas LPG',
+            'amount' => 12000,
+            'category' => 'operasional',
+            'expense_date' => now()->toDateString(),
+            'created_by' => $admin->id,
+        ]);
+
+        Expense::create([
+            'description' => 'Es Batu',
+            'amount' => 8000,
+            'category' => 'belanja',
+            'expense_date' => now()->subDays(3)->toDateString(),
+            'created_by' => $admin->id,
+        ]);
+
+        Expense::create([
+            'description' => 'Arang',
+            'amount' => 15000,
+            'category' => 'belanja',
+            'expense_date' => now()->subDays(20)->toDateString(),
+            'created_by' => $admin->id,
+        ]);
+
         Sanctum::actingAs($admin);
 
         // Today check:
@@ -148,6 +174,8 @@ class AdminDashboardApiTest extends TestCase
         // cash_total = 14,000
         // qris_total = 7,000 + 4,000 = 11,000
         // real_income = 25,000
+        // total_expenses = 12,000
+        // net_income = 13,000
         // new_kasbon = 10,000
         // active_receivables = (20,000 + 10,000) - (5,000 + 4,000) = 21,000 (global!)
         $this->getJson('/api/admin/dashboard?range=today')
@@ -156,22 +184,45 @@ class AdminDashboardApiTest extends TestCase
             ->assertJsonPath('cash_total', 14000)
             ->assertJsonPath('qris_total', 11000)
             ->assertJsonPath('real_income', 25000)
+            ->assertJsonPath('total_expenses', 12000)
+            ->assertJsonPath('net_income', 13000)
             ->assertJsonPath('new_kasbon', 10000)
-            ->assertJsonPath('active_receivables', 21000);
+            ->assertJsonPath('active_receivables', 21000)
+            ->assertJsonCount(1, 'daily_recap')
+            ->assertJsonPath('daily_recap.0.date', '2026-12-27')
+            ->assertJsonPath('daily_recap.0.visitors', 9)
+            ->assertJsonPath('daily_recap.0.real_income', 25000)
+            ->assertJsonPath('daily_recap.0.total_expenses', 12000)
+            ->assertJsonPath('daily_recap.0.net_income', 13000);
 
-        // 7 days check adds the 5,000 tunai kasbon payment from 3 days ago
-        $this->getJson('/api/admin/dashboard?range=7days')
+        // 7 days check adds the 5,000 tunai kasbon payment and 8,000 expense from 3 days ago
+        // daily_recap has 7 entries newest first (2026-12-27 .. 2026-12-21)
+        $sevenDaysRes = $this->getJson('/api/admin/dashboard?range=7days')
             ->assertOk()
             ->assertJsonPath('cash_total', 19000)
             ->assertJsonPath('qris_total', 11000)
             ->assertJsonPath('real_income', 30000)
-            ->assertJsonPath('active_receivables', 21000);
+            ->assertJsonPath('total_expenses', 20000)
+            ->assertJsonPath('net_income', 10000)
+            ->assertJsonPath('active_receivables', 21000)
+            ->assertJsonCount(7, 'daily_recap')
+            ->assertJsonPath('daily_recap.0.date', '2026-12-27')
+            ->assertJsonPath('daily_recap.3.date', '2026-12-24')
+            ->assertJsonPath('daily_recap.3.visitors', 0)
+            ->assertJsonPath('daily_recap.3.real_income', 5000)
+            ->assertJsonPath('daily_recap.3.total_expenses', 8000)
+            ->assertJsonPath('daily_recap.3.net_income', -3000)
+            ->assertJsonPath('daily_recap.6.date', '2026-12-21');
 
-        // Month check includes oldKasbon (20 days ago, Dec 7 is in same Dec 2026 month!)
+        $this->assertNotEmpty($sevenDaysRes->json('daily_recap'));
+
+        // Month check includes oldKasbon and old expense (20 days ago, Dec 7 is in same Dec 2026 month!)
         $this->getJson('/api/admin/dashboard?range=month')
             ->assertOk()
             ->assertJsonPath('total_visitors', 12)
             ->assertJsonPath('new_kasbon', 30000)
+            ->assertJsonPath('total_expenses', 35000)
+            ->assertJsonPath('net_income', -5000)
             ->assertJsonPath('active_receivables', 21000);
 
         // Custom range for 3 days ago only
@@ -183,8 +234,11 @@ class AdminDashboardApiTest extends TestCase
             ->assertJsonPath('cash_total', 5000)
             ->assertJsonPath('qris_total', 0)
             ->assertJsonPath('real_income', 5000)
+            ->assertJsonPath('total_expenses', 8000)
+            ->assertJsonPath('net_income', -3000)
             ->assertJsonPath('new_kasbon', 0)
-            ->assertJsonPath('active_receivables', 21000);
+            ->assertJsonPath('active_receivables', 21000)
+            ->assertJsonCount(1, 'daily_recap');
 
         // History endpoint returns transactions with items and kasbon payments
         $this->getJson('/api/admin/history')

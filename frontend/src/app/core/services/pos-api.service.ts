@@ -18,6 +18,7 @@ import {
   Transaction,
   TransactionStatus,
 } from '../models/pos.models';
+import { buildDateRangeParams } from '../utils/date-range.util';
 
 export interface CreateProductPayload {
   name: string;
@@ -171,14 +172,7 @@ export class PosApiService {
     start_date?: string;
     end_date?: string;
   }): Observable<AdminDashboardResponse> {
-    let params = new HttpParams();
-    if (options?.start_date || options?.end_date) {
-      if (options.start_date) params = params.set('start_date', options.start_date);
-      if (options.end_date) params = params.set('end_date', options.end_date);
-    } else if (options?.range) {
-      params = params.set('range', options.range);
-    }
-
+    const params = buildDateRangeParams(options);
     return this.http.get<AdminDashboardResponse>(`${API_BASE_URL}/admin/dashboard`, { params });
   }
 

@@ -1,22 +1,28 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   AdminKasbonPaymentLog,
+  DashboardRangePreset,
+  Expense,
   KasbonCustomerDetail,
   KasbonCustomerSummary,
   Transaction,
   TransactionStatus,
 } from '../../../core/models/pos.models';
+import { ExpenseService } from '../../../core/services/expense.service';
 import { PosApiService } from '../../../core/services/pos-api.service';
 import {
+  expenseCategoryLabel,
   formatDateShort,
   formatDateTime,
+  formatRecapDate,
   formatRupiah,
   formatShortTime,
   paymentMethodLabel,
 } from '../../../core/utils/format.util';
 
-type HistoryTab = 'transaksi' | 'kasbon';
+type HistoryTab = 'transaksi' | 'kasbon' | 'pengeluaran';
 type StatusFilter = 'all' | TransactionStatus;
 
 @Component({
@@ -27,6 +33,7 @@ type StatusFilter = 'all' | TransactionStatus;
 })
 export class AdminRiwayatComponent implements OnInit {
   private readonly api = inject(PosApiService);
+  private readonly expenseService = inject(ExpenseService);
 
   readonly activeTab = signal<HistoryTab>('transaksi');
   readonly statusFilter = signal<StatusFilter>('all');
@@ -37,8 +44,24 @@ export class AdminRiwayatComponent implements OnInit {
   readonly kasbonCustomers = signal<KasbonCustomerSummary[]>([]);
   readonly loading = signal(true);
 
+  // Pengeluaran tab state
+  readonly expenseRange = signal<DashboardRangePreset>('month');
+  readonly expenses = signal<Expense[]>([]);
+  readonly expensesTotal = signal(0);
+  readonly loadingExpenses = signal(false);
+  readonly confirmDeleteId = signal<number | null>(null);
+  readonly deletingExpenseId = signal<number | null>(null);
+  readonly expenseError = signal<string | null>(null);
+  readonly expenseToast = signal<string | null>(null);
+
   readonly selectedTransaction = signal<Transaction | null>(null);
   readonly selectedKasbonDetail = signal<KasbonCustomerDetail | null>(null);
+
+  readonly expensePresets: { value: DashboardRangePreset; label: string }[] = [
+    { value: 'today', label: 'Hari Ini' },
+    { value: '7days', label: '7 Hari' },
+    { value: 'month', label: 'Bulan Ini' },
+  ];
 
   readonly statusFilters: { value: StatusFilter; label: string }[] = [
     { value: 'all', label: 'Semua' },
@@ -68,6 +91,7 @@ export class AdminRiwayatComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadData();
+    this.loadExpenses('month');
   }
 
   loadData(): void {
@@ -107,6 +131,58 @@ export class AdminRiwayatComponent implements OnInit {
     });
   }
 
+  loadExpenses(range: DashboardRangePreset): void {
+    this.expenseRange.set(range);
+    this.loadingExpenses.set(true);
+    this.expenseError.set(null);
+
+    this.expenseService.getExpenses({ range }).subscribe({
+      next: (res) => {
+        this.expenses.set(res.data);
+        this.expensesTotal.set(res.total_expenses);
+        this.loadingExpenses.set(false);
+      },
+      error: () => {
+        this.loadingExpenses.set(false);
+        this.expenseError.set('Gagal memuat daftar pengeluaran.');
+      },
+    });
+  }
+
+  requestDeleteExpense(id: number): void {
+    this.confirmDeleteId.set(id);
+  }
+
+  cancelDeleteExpense(): void {
+    this.confirmDeleteId.set(null);
+  }
+
+  confirmDeleteExpense(expense: Expense): void {
+    if (this.deletingExpenseId()) return;
+
+    this.deletingExpenseId.set(expense.id);
+    this.expenseError.set(null);
+
+    this.expenseService.deleteExpense(expense.id).subscribe({
+      next: () => {
+        this.deletingExpenseId.set(null);
+        this.confirmDeleteId.set(null);
+        this.expenses.update((list) => list.filter((e) => e.id !== expense.id));
+        this.expensesTotal.update((total) => Math.max(0, total - expense.amount));
+        this.showExpenseToast(`Pengeluaran "${expense.description}" berhasil dihapus.`);
+      },
+      error: (err: unknown) => {
+        this.deletingExpenseId.set(null);
+        this.confirmDeleteId.set(null);
+        if (err instanceof HttpErrorResponse) {
+          this.expenseError.set(err.error?.message || 'Gagal menghapus pengeluaran.');
+          return;
+        }
+        this.expenseError.set('Gagal menghapus pengeluaran.');
+      },
+    });
+  }
+
   openKasbonDetail(customerId: number): void {
     this.api.getKasbonCustomerDetail(customerId).subscribe({
       next: (detail) => {
@@ -126,9 +202,20 @@ export class AdminRiwayatComponent implements OnInit {
     return 'Sedang Makan';
   }
 
+  private showExpenseToast(message: string): void {
+    this.expenseToast.set(message);
+    setTimeout(() => {
+      if (this.expenseToast() === message) {
+        this.expenseToast.set(null);
+      }
+    }, 3500);
+  }
+
   protected readonly formatRupiah = formatRupiah;
   protected readonly formatShortTime = formatShortTime;
   protected readonly formatDateShort = formatDateShort;
   protected readonly formatDateTime = formatDateTime;
+  protected readonly formatRecapDate = formatRecapDate;
   protected readonly paymentMethodLabel = paymentMethodLabel;
+  protected readonly expenseCategoryLabel = expenseCategoryLabel;
 }

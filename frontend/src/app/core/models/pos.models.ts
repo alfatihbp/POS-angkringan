@@ -111,6 +111,36 @@ export interface ApiItemResponse<T> {
 
 export type DashboardRangePreset = 'today' | '7days' | 'month';
 
+export type ExpenseCategory = 'belanja' | 'operasional' | 'lainnya';
+
+export interface Expense {
+  id: number;
+  description: string;
+  amount: number;
+  category: string | null;
+  expense_date: string;
+  created_by: number;
+  created_by_name: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ExpenseListResponse {
+  range: DashboardRangePreset | 'custom';
+  start_date: string;
+  end_date: string;
+  total_expenses: number;
+  data: Expense[];
+}
+
+export interface DailyRecap {
+  date: string;
+  visitors: number;
+  real_income: number;
+  total_expenses: number;
+  net_income: number;
+}
+
 export interface AdminDashboardResponse {
   range: DashboardRangePreset | 'custom';
   start_date: string;
@@ -121,6 +151,9 @@ export interface AdminDashboardResponse {
   qris_total: number;
   new_kasbon: number;
   active_receivables: number;
+  total_expenses: number;
+  net_income: number;
+  daily_recap: DailyRecap[];
 }
 
 export interface AdminKasbonPaymentLog extends KasbonPayment {

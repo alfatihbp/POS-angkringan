@@ -34,4 +34,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Product::class, 'updated_by');
     }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class, 'created_by');
+    }
 }

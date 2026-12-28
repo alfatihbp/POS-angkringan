@@ -8,6 +8,7 @@ import { LoginComponent } from './features/auth/login.component';
 import { KasirLayoutComponent } from './features/kasir/kasir-layout.component';
 import { KasirKasbonComponent } from './features/kasir/tabs/kasir-kasbon.component';
 import { KasirMenuComponent } from './features/kasir/tabs/kasir-menu.component';
+import { KasirPengeluaranComponent } from './features/kasir/tabs/kasir-pengeluaran.component';
 import { KasirPosComponent } from './features/kasir/tabs/kasir-pos.component';
 
 export const routes: Routes = [
@@ -28,6 +29,10 @@ export const routes: Routes = [
       {
         path: 'kasbon',
         component: KasirKasbonComponent,
+      },
+      {
+        path: 'pengeluaran',
+        component: KasirPengeluaranComponent,
       },
       {
         path: 'menu',

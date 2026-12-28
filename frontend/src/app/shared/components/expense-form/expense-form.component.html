@@ -1,0 +1,70 @@
+<form class="expense-form" (ngSubmit)="submit()">
+  @if (errorMessage()) {
+    <div class="alert-error">{{ errorMessage() }}</div>
+  }
+
+  <div>
+    <label for="expenseDescription" class="field-label">Keterangan</label>
+    <input
+      id="expenseDescription"
+      name="description"
+      type="text"
+      class="field-input"
+      [(ngModel)]="description"
+      placeholder="Contoh: Beli es batu, gas, belanja..."
+      required
+    />
+  </div>
+
+  <div class="expense-row-grid" [class.has-date]="showDateInput()">
+    <div>
+      <label for="expenseAmount" class="field-label">Nominal (Rp)</label>
+      <input
+        id="expenseAmount"
+        name="amount"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        class="field-input tabular-nums"
+        [(ngModel)]="amount"
+        placeholder="Contoh: 20000"
+        required
+      />
+    </div>
+
+    @if (showDateInput()) {
+      <div>
+        <label for="expenseDate" class="field-label">Tanggal</label>
+        <input
+          id="expenseDate"
+          name="expenseDate"
+          type="date"
+          class="field-input"
+          [(ngModel)]="expenseDate"
+        />
+      </div>
+    }
+  </div>
+
+  <div>
+    <span class="field-label">
+      Kategori Cepat <span class="optional-hint">(opsional)</span>
+    </span>
+    <div class="category-chip-row">
+      @for (cat of categories; track cat.value) {
+        <button
+          type="button"
+          class="pill-btn"
+          [class.is-active]="selectedCategory() === cat.value"
+          (click)="toggleCategory(cat.value)"
+        >
+          {{ cat.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary submit-expense-btn" [disabled]="saving()">
+    {{ saving() ? 'Menyimpan...' : submitLabel() }}
+  </button>
+</form>

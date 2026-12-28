@@ -3,68 +3,70 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\DateRangeRequest;
+use App\Models\Expense;
 use App\Models\KasbonPayment;
 use App\Models\Transaction;
 use App\Services\KasbonService;
+use App\Services\PeriodService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class AdminController extends Controller
 {
     public function __construct(
         private readonly KasbonService $kasbonService,
+        private readonly PeriodService $periodService,
     ) {}
 
     /**
-     * Return the 4 core owner KPIs for the selected date range plus global active receivables.
+     * Return KPIs (including expenses & net income) and daily breakdown for the selected period.
      */
-    public function dashboard(Request $request): JsonResponse
+    public function dashboard(DateRangeRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'range' => ['nullable', 'in:today,7days,month'],
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-        ]);
+        [$range, $start, $end] = $this->periodService->resolve($request->validated());
 
-        [$range, $start, $end] = $this->resolvePeriod($validated);
-
-        $totalVisitors = (int) Transaction::query()
+        $createdTransactions = Transaction::query()
             ->whereBetween('created_at', [$start, $end])
-            ->sum('guest_count');
+            ->get(['guest_count', 'status', 'total_amount', 'created_at']);
 
-        $paidCash = (int) Transaction::query()
+        $paidTransactions = Transaction::query()
             ->where('status', 'paid')
-            ->where('payment_method', 'tunai')
             ->whereBetween('paid_at', [$start, $end])
-            ->sum('total_amount');
+            ->get(['payment_method', 'total_amount', 'paid_at']);
 
-        $paidQris = (int) Transaction::query()
-            ->where('status', 'paid')
-            ->where('payment_method', 'qris')
+        $kasbonPayments = KasbonPayment::query()
             ->whereBetween('paid_at', [$start, $end])
-            ->sum('total_amount');
+            ->get(['payment_method', 'amount', 'paid_at']);
 
-        $kasbonCash = (int) KasbonPayment::query()
-            ->where('payment_method', 'tunai')
-            ->whereBetween('paid_at', [$start, $end])
-            ->sum('amount');
+        $expenses = Expense::query()
+            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['amount', 'expense_date']);
 
-        $kasbonQris = (int) KasbonPayment::query()
-            ->where('payment_method', 'qris')
-            ->whereBetween('paid_at', [$start, $end])
-            ->sum('amount');
+        $totalVisitors = (int) $createdTransactions->sum('guest_count');
+        $newKasbon = (int) $createdTransactions->where('status', 'kasbon')->sum('total_amount');
 
-        $cashTotal = $paidCash + $kasbonCash;
-        $qrisTotal = $paidQris + $kasbonQris;
+        $cashTotal = (int) $paidTransactions->where('payment_method', 'tunai')->sum('total_amount')
+            + (int) $kasbonPayments->where('payment_method', 'tunai')->sum('amount');
+
+        $qrisTotal = (int) $paidTransactions->where('payment_method', 'qris')->sum('total_amount')
+            + (int) $kasbonPayments->where('payment_method', 'qris')->sum('amount');
+
         $realIncome = $cashTotal + $qrisTotal;
-
-        $newKasbon = (int) Transaction::query()
-            ->where('status', 'kasbon')
-            ->whereBetween('created_at', [$start, $end])
-            ->sum('total_amount');
-
+        $totalExpenses = (int) $expenses->sum('amount');
+        $netIncome = $realIncome - $totalExpenses;
         $activeReceivables = $this->kasbonService->totalActiveReceivables();
+
+        $dailyRecap = $this->buildDailyRecap(
+            $start,
+            $end,
+            $createdTransactions,
+            $paidTransactions,
+            $kasbonPayments,
+            $expenses,
+        );
 
         return response()->json([
             'range' => $range,
@@ -76,6 +78,9 @@ class AdminController extends Controller
             'qris_total' => $qrisTotal,
             'new_kasbon' => $newKasbon,
             'active_receivables' => $activeReceivables,
+            'total_expenses' => $totalExpenses,
+            'net_income' => $netIncome,
+            'daily_recap' => $dailyRecap,
         ]);
     }
 
@@ -116,26 +121,87 @@ class AdminController extends Controller
     }
 
     /**
-     * Resolve start/end Carbon timestamps from explicit dates or preset range.
+     * Aggregate visitors, real income, expenses, and net income per day (newest date first).
      *
-     * @param  array<string, mixed>  $validated
-     * @return array{0: string, 1: Carbon, 2: Carbon}
+     * @param  Collection<int, Transaction>  $createdTransactions
+     * @param  Collection<int, Transaction>  $paidTransactions
+     * @param  Collection<int, KasbonPayment>  $kasbonPayments
+     * @param  Collection<int, Expense>  $expenses
+     * @return array<int, array{date: string, visitors: int, real_income: int, total_expenses: int, net_income: int}>
      */
-    private function resolvePeriod(array $validated): array
-    {
-        if (! empty($validated['start_date']) || ! empty($validated['end_date'])) {
-            $start = Carbon::parse($validated['start_date'] ?? $validated['end_date'])->startOfDay();
-            $end = Carbon::parse($validated['end_date'] ?? $validated['start_date'])->endOfDay();
+    private function buildDailyRecap(
+        Carbon $start,
+        Carbon $end,
+        Collection $createdTransactions,
+        Collection $paidTransactions,
+        Collection $kasbonPayments,
+        Collection $expenses,
+    ): array {
+        $tz = config('app.timezone', 'Asia/Jakarta');
+        $byDate = [];
 
-            return ['custom', $start, $end];
+        $startDay = $start->copy()->startOfDay();
+        $endDay = $end->copy()->startOfDay();
+
+        if ($startDay->diffInDays($endDay) <= 366) {
+            $cursor = $endDay->copy();
+            while ($cursor->gte($startDay)) {
+                $date = $cursor->toDateString();
+                $byDate[$date] = $this->emptyDailyRow($date);
+                $cursor->subDay();
+            }
         }
 
-        $range = $validated['range'] ?? 'today';
+        foreach ($createdTransactions as $tx) {
+            $date = $tx->created_at->timezone($tz)->toDateString();
+            $byDate[$date] ??= $this->emptyDailyRow($date);
+            $byDate[$date]['visitors'] += (int) $tx->guest_count;
+        }
 
-        return match ($range) {
-            '7days' => ['7days', now()->subDays(6)->startOfDay(), now()->endOfDay()],
-            'month' => ['month', now()->startOfMonth()->startOfDay(), now()->endOfMonth()->endOfDay()],
-            default => ['today', now()->startOfDay(), now()->endOfDay()],
-        };
+        foreach ($paidTransactions as $tx) {
+            if (! $tx->paid_at) {
+                continue;
+            }
+            $date = $tx->paid_at->timezone($tz)->toDateString();
+            $byDate[$date] ??= $this->emptyDailyRow($date);
+            $byDate[$date]['real_income'] += (int) $tx->total_amount;
+        }
+
+        foreach ($kasbonPayments as $payment) {
+            if (! $payment->paid_at) {
+                continue;
+            }
+            $date = $payment->paid_at->timezone($tz)->toDateString();
+            $byDate[$date] ??= $this->emptyDailyRow($date);
+            $byDate[$date]['real_income'] += (int) $payment->amount;
+        }
+
+        foreach ($expenses as $expense) {
+            $date = (string) $expense->expense_date;
+            $byDate[$date] ??= $this->emptyDailyRow($date);
+            $byDate[$date]['total_expenses'] += (int) $expense->amount;
+        }
+
+        krsort($byDate);
+
+        foreach ($byDate as $date => $row) {
+            $byDate[$date]['net_income'] = $row['real_income'] - $row['total_expenses'];
+        }
+
+        return array_values($byDate);
+    }
+
+    /**
+     * @return array{date: string, visitors: int, real_income: int, total_expenses: int, net_income: int}
+     */
+    private function emptyDailyRow(string $date): array
+    {
+        return [
+            'date' => $date,
+            'visitors' => 0,
+            'real_income' => 0,
+            'total_expenses' => 0,
+            'net_income' => 0,
+        ];
     }
 }

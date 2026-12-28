@@ -43,6 +43,37 @@ export function formatDateShort(isoDate: string | null | undefined): string {
   }).format(date);
 }
 
+export function formatRecapDate(isoDate: string | null | undefined): string {
+  if (!isoDate) {
+    return '-';
+  }
+
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) {
+    return '-';
+  }
+
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function expenseCategoryLabel(category: string | null | undefined): string {
+  switch (category) {
+    case 'belanja':
+      return 'Belanja';
+    case 'operasional':
+      return 'Operasional';
+    case 'lainnya':
+      return 'Lainnya';
+    default:
+      return category ? category : 'Umum';
+  }
+}
+
 export function formatDateTime(isoDate: string | null | undefined): string {
   if (!isoDate) {
     return '-';

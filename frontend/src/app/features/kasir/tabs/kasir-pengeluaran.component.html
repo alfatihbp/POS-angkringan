@@ -1,0 +1,98 @@
+<section class="pengeluaran-page">
+  <header class="page-head">
+    <div>
+      <h1 class="page-title">Pengeluaran</h1>
+      <p class="page-subtitle">Catat belanja atau kebutuhan warung hari ini dengan cepat</p>
+    </div>
+
+    <div class="today-total-pill">
+      <span>Total Hari Ini</span>
+      <strong class="tabular-nums">{{ formatRupiah(totalToday()) }}</strong>
+    </div>
+  </header>
+
+  @if (toastMessage()) {
+    <div class="alert-success">{{ toastMessage() }}</div>
+  }
+
+  @if (errorMessage()) {
+    <div class="alert-error">{{ errorMessage() }}</div>
+  }
+
+  <div class="pengeluaran-grid">
+    <!-- Quick Input Card -->
+    <div class="card form-card">
+      <h2 class="section-title">Catat Pengeluaran Baru</h2>
+      <app-expense-form
+        [showDateInput]="false"
+        submitLabel="Simpan Pengeluaran"
+        (saved)="onExpenseSaved($event)"
+      />
+    </div>
+
+    <!-- Today's Expense List -->
+    <section class="list-section">
+      <div class="list-head">
+        <h2 class="section-title">Pengeluaran Hari Ini ({{ expenses().length }})</h2>
+      </div>
+
+      @if (loading()) {
+        <div class="skeleton-list">
+          @for (n of [1, 2, 3]; track n) {
+            <div class="skeleton item-skeleton"></div>
+          }
+        </div>
+      } @else if (expenses().length === 0) {
+        <div class="card empty-state">
+          <p class="empty-title">Belum ada pengeluaran hari ini</p>
+          <p class="empty-sub">Catatan yang Anda simpan akan langsung muncul di sini.</p>
+        </div>
+      } @else {
+        <div class="card list-card">
+          @for (item of expenses(); track item.id) {
+            <article class="expense-row">
+              <div class="expense-info">
+                <p class="expense-desc">{{ item.description }}</p>
+                <div class="expense-meta">
+                  <span class="tabular-nums">{{ formatShortTime(item.created_at) }}</span>
+                  @if (item.category) {
+                    <span class="cat-badge">{{ expenseCategoryLabel(item.category) }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="expense-right">
+                <strong class="expense-amount tabular-nums">{{ formatRupiah(item.amount) }}</strong>
+
+                @if (confirmDeleteId() === item.id) {
+                  <div class="confirm-actions">
+                    <button
+                      type="button"
+                      class="btn btn-danger-outline btn-xs"
+                      [disabled]="deletingId() === item.id"
+                      (click)="confirmDelete(item)"
+                    >
+                      Hapus
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-xs" (click)="cancelDelete()">
+                      Batal
+                    </button>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    class="delete-trigger"
+                    aria-label="Hapus pengeluaran"
+                    (click)="requestDelete(item.id)"
+                  >
+                    Hapus
+                  </button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</section>

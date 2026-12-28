@@ -20,7 +20,7 @@ describe('AdminRiwayatComponent', () => {
     httpMock.verify();
   });
 
-  it('displays transactions and kasbon logs and opens transaction detail', async () => {
+  it('displays transactions, kasbon logs, and expense logs with creator and delete action', async () => {
     const fixture = TestBed.createComponent(AdminRiwayatComponent);
     fixture.detectChanges();
 
@@ -76,6 +76,24 @@ describe('AdminRiwayatComponent', () => {
       ],
     });
 
+    httpMock.expectOne(`${API_BASE_URL}/expenses?range=month`).flush({
+      range: 'month',
+      start_date: '2026-12-01',
+      end_date: '2026-12-31',
+      total_expenses: 22000,
+      data: [
+        {
+          id: 7,
+          description: 'Beli Gas LPG',
+          amount: 22000,
+          category: 'operasional',
+          expense_date: '2026-12-28',
+          created_by: 2,
+          created_by_name: 'Kasir Malam',
+        },
+      ],
+    });
+
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -87,8 +105,25 @@ describe('AdminRiwayatComponent', () => {
     cmp.activeTab.set('kasbon');
     fixture.detectChanges();
 
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    let text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Pak Joko');
     expect(text).toContain('Log Cicilan Masuk');
+
+    // Switch to Pengeluaran tab
+    cmp.activeTab.set('pengeluaran');
+    fixture.detectChanges();
+
+    text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Beli Gas LPG');
+    expect(text).toContain('Dicatat oleh: Kasir Malam');
+
+    // Delete expense
+    cmp.confirmDeleteExpense(cmp.expenses()[0]);
+    const delReq = httpMock.expectOne(`${API_BASE_URL}/expenses/7`);
+    expect(delReq.request.method).toBe('DELETE');
+    delReq.flush({ message: 'Pengeluaran berhasil dihapus.' });
+
+    expect(cmp.expenses().length).toBe(0);
+    expect(cmp.expensesTotal()).toBe(0);
   });
 });

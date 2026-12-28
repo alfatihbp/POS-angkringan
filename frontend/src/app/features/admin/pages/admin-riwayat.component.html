@@ -1,7 +1,7 @@
 <section class="riwayat-page">
   <header>
     <h1 class="page-title">Riwayat</h1>
-    <p class="page-subtitle">Catatan transaksi pelanggan serta daftar kasbon &amp; cicilan</p>
+    <p class="page-subtitle">Catatan transaksi, daftar kasbon &amp; cicilan, serta rincian pengeluaran</p>
   </header>
 
   <div class="tab-switch">
@@ -21,152 +21,274 @@
     >
       Kasbon &amp; Cicilan
     </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.is-active]="activeTab() === 'pengeluaran'"
+      (click)="activeTab.set('pengeluaran')"
+    >
+      Pengeluaran
+    </button>
   </div>
 
-  @if (loading()) {
-    <div class="skeleton-stack">
-      @for (n of [1, 2, 3, 4]; track n) {
-        <div class="skeleton row-skeleton"></div>
-      }
-    </div>
-  } @else if (activeTab() === 'transaksi') {
-    <div class="filter-bar">
-      <input
-        type="search"
-        class="field-input search-field"
-        [ngModel]="searchTerm()"
-        (ngModelChange)="searchTerm.set($event)"
-        placeholder="Cari nama pelanggan..."
-      />
-
-      <div class="pill-row">
-        @for (f of statusFilters; track f.value) {
-          <button
-            type="button"
-            class="pill-btn"
-            [class.is-active]="statusFilter() === f.value"
-            (click)="statusFilter.set(f.value)"
-          >
-            {{ f.label }}
-          </button>
+  @if (activeTab() === 'transaksi') {
+    @if (loading()) {
+      <div class="skeleton-stack">
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="skeleton row-skeleton"></div>
         }
       </div>
-    </div>
-
-    @if (filteredTransactions().length === 0) {
-      <div class="card empty-state">Belum ada riwayat transaksi yang sesuai.</div>
     } @else {
-      <div class="card table-card">
-        <div class="table-scroll">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>Waktu</th>
-                <th>Pelanggan</th>
-                <th>Orang</th>
-                <th>Total</th>
-                <th>Status</th>
-                <th>Rincian</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (tx of filteredTransactions(); track tx.id) {
-                <tr class="history-row" (click)="selectedTransaction.set(tx)">
-                  <td class="tabular-nums">
-                    <span class="time-main">{{ formatShortTime(tx.created_at) }}</span>
-                    <span class="time-sub">{{ formatDateShort(tx.created_at) }}</span>
-                  </td>
-                  <td>
-                    <span class="customer-cell">{{ tx.customer_name }}</span>
-                  </td>
-                  <td class="tabular-nums">{{ tx.guest_count }} orang</td>
-                  <td class="tabular-nums total-cell">{{ formatRupiah(tx.total_amount) }}</td>
-                  <td>
-                    <span
-                      class="status-badge"
-                      [class.is-paid]="tx.status === 'paid'"
-                      [class.is-kasbon]="tx.status === 'kasbon'"
-                      [class.is-open]="tx.status === 'open'"
-                    >
-                      {{ statusLabel(tx) }}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      class="detail-link-btn"
-                      (click)="selectedTransaction.set(tx); $event.stopPropagation()"
-                    >
-                      {{ tx.items.length }} menu &rsaquo;
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+      <div class="filter-bar">
+        <input
+          type="search"
+          class="field-input search-field"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          placeholder="Cari nama pelanggan..."
+        />
+
+        <div class="pill-row">
+          @for (f of statusFilters; track f.value) {
+            <button
+              type="button"
+              class="pill-btn"
+              [class.is-active]="statusFilter() === f.value"
+              (click)="statusFilter.set(f.value)"
+            >
+              {{ f.label }}
+            </button>
+          }
         </div>
+      </div>
+
+      @if (filteredTransactions().length === 0) {
+        <div class="card empty-state">Belum ada riwayat transaksi yang sesuai.</div>
+      } @else {
+        <div class="card table-card">
+          <div class="table-scroll">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Pelanggan</th>
+                  <th>Orang</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Rincian</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (tx of filteredTransactions(); track tx.id) {
+                  <tr class="history-row" (click)="selectedTransaction.set(tx)">
+                    <td class="tabular-nums">
+                      <span class="time-main">{{ formatShortTime(tx.created_at) }}</span>
+                      <span class="time-sub">{{ formatDateShort(tx.created_at) }}</span>
+                    </td>
+                    <td>
+                      <span class="customer-cell">{{ tx.customer_name }}</span>
+                    </td>
+                    <td class="tabular-nums">{{ tx.guest_count }} orang</td>
+                    <td class="tabular-nums total-cell">{{ formatRupiah(tx.total_amount) }}</td>
+                    <td>
+                      <span
+                        class="status-badge"
+                        [class.is-paid]="tx.status === 'paid'"
+                        [class.is-kasbon]="tx.status === 'kasbon'"
+                        [class.is-open]="tx.status === 'open'"
+                      >
+                        {{ statusLabel(tx) }}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="detail-link-btn"
+                        (click)="selectedTransaction.set(tx); $event.stopPropagation()"
+                      >
+                        {{ tx.items.length }} menu &rsaquo;
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+  } @else if (activeTab() === 'kasbon') {
+    @if (loading()) {
+      <div class="skeleton-stack">
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="skeleton row-skeleton"></div>
+        }
+      </div>
+    } @else {
+      <div class="kasbon-columns">
+        <section class="kasbon-col">
+          <div class="col-head">
+            <h2 class="col-title">Pelanggan Berutang</h2>
+            <span class="badge-kasbon">{{ kasbonCustomers().length }} orang</span>
+          </div>
+
+          @if (kasbonCustomers().length === 0) {
+            <div class="card empty-state">Tidak ada pelanggan dengan sisa utang aktif.</div>
+          } @else {
+            <div class="col-list">
+              @for (cust of kasbonCustomers(); track cust.id) {
+                <button type="button" class="card debtor-card" (click)="openKasbonDetail(cust.id)">
+                  <div class="debtor-info">
+                    <p class="debtor-name">{{ cust.name }}</p>
+                    <p class="debtor-meta">
+                      {{ cust.kasbon_transactions_count }} nota
+                      @if (cust.note) {
+                        · {{ cust.note }}
+                      }
+                    </p>
+                  </div>
+                  <div class="debtor-amount">
+                    <span class="debtor-label">Sisa Utang</span>
+                    <strong class="debtor-val tabular-nums">{{ formatRupiah(cust.remaining_debt) }}</strong>
+                  </div>
+                </button>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="kasbon-col">
+          <div class="col-head">
+            <h2 class="col-title">Log Cicilan Masuk</h2>
+            <span class="badge-paid">{{ kasbonPayments().length }} catatan</span>
+          </div>
+
+          @if (kasbonPayments().length === 0) {
+            <div class="card empty-state">Belum ada pembayaran cicilan kasbon yang tercatat.</div>
+          } @else {
+            <div class="card log-card">
+              @for (log of kasbonPayments(); track log.id) {
+                <div class="log-row">
+                  <div class="log-info">
+                    <p class="log-name">
+                      {{ log.customer?.name || 'Pelanggan #' + log.customer_id }}
+                    </p>
+                    <div class="log-meta">
+                      <span>{{ formatDateTime(log.paid_at) }}</span>
+                      <span class="method-chip">{{ paymentMethodLabel(log.payment_method) }}</span>
+                    </div>
+                  </div>
+                  <strong class="log-amount tabular-nums">+ {{ formatRupiah(log.amount) }}</strong>
+                </div>
+              }
+            </div>
+          }
+        </section>
       </div>
     }
   } @else {
-    <div class="kasbon-columns">
-      <section class="kasbon-col">
-        <div class="col-head">
-          <h2 class="col-title">Pelanggan Berutang</h2>
-          <span class="badge-kasbon">{{ kasbonCustomers().length }} orang</span>
+    <!-- TAB 3: PENGELUARAN -->
+    <div class="expense-tab-body">
+      @if (expenseToast()) {
+        <div class="alert-success">{{ expenseToast() }}</div>
+      }
+
+      @if (expenseError()) {
+        <div class="alert-error">{{ expenseError() }}</div>
+      }
+
+      <div class="expense-filter-row">
+        <div class="pill-row">
+          @for (preset of expensePresets; track preset.value) {
+            <button
+              type="button"
+              class="pill-btn"
+              [class.is-active]="expenseRange() === preset.value"
+              (click)="loadExpenses(preset.value)"
+            >
+              {{ preset.label }}
+            </button>
+          }
         </div>
 
-        @if (kasbonCustomers().length === 0) {
-          <div class="card empty-state">Tidak ada pelanggan dengan sisa utang aktif.</div>
-        } @else {
-          <div class="col-list">
-            @for (cust of kasbonCustomers(); track cust.id) {
-              <button type="button" class="card debtor-card" (click)="openKasbonDetail(cust.id)">
-                <div class="debtor-info">
-                  <p class="debtor-name">{{ cust.name }}</p>
-                  <p class="debtor-meta">
-                    {{ cust.kasbon_transactions_count }} nota
-                    @if (cust.note) {
-                      · {{ cust.note }}
-                    }
-                  </p>
-                </div>
-                <div class="debtor-amount">
-                  <span class="debtor-label">Sisa Utang</span>
-                  <strong class="debtor-val tabular-nums">{{ formatRupiah(cust.remaining_debt) }}</strong>
-                </div>
-              </button>
-            }
-          </div>
-        }
-      </section>
-
-      <section class="kasbon-col">
-        <div class="col-head">
-          <h2 class="col-title">Log Cicilan Masuk</h2>
-          <span class="badge-paid">{{ kasbonPayments().length }} catatan</span>
+        <div class="expense-summary-badge">
+          <span>Total Periode Ini:</span>
+          <strong class="tabular-nums">{{ formatRupiah(expensesTotal()) }}</strong>
         </div>
+      </div>
 
-        @if (kasbonPayments().length === 0) {
-          <div class="card empty-state">Belum ada pembayaran cicilan kasbon yang tercatat.</div>
-        } @else {
-          <div class="card log-card">
-            @for (log of kasbonPayments(); track log.id) {
-              <div class="log-row">
-                <div class="log-info">
-                  <p class="log-name">
-                    {{ log.customer?.name || 'Pelanggan #' + log.customer_id }}
-                  </p>
-                  <div class="log-meta">
-                    <span>{{ formatDateTime(log.paid_at) }}</span>
-                    <span class="method-chip">{{ paymentMethodLabel(log.payment_method) }}</span>
-                  </div>
-                </div>
-                <strong class="log-amount tabular-nums">+ {{ formatRupiah(log.amount) }}</strong>
-              </div>
-            }
+      @if (loadingExpenses()) {
+        <div class="skeleton-stack">
+          @for (n of [1, 2, 3]; track n) {
+            <div class="skeleton row-skeleton"></div>
+          }
+        </div>
+      } @else if (expenses().length === 0) {
+        <div class="card empty-state">Belum ada pengeluaran tercatat pada periode ini.</div>
+      } @else {
+        <div class="card table-card">
+          <div class="table-scroll">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Keterangan</th>
+                  <th>Kategori</th>
+                  <th>Nominal</th>
+                  <th>Dicatat Oleh</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (exp of expenses(); track exp.id) {
+                  <tr>
+                    <td class="tabular-nums">{{ formatRecapDate(exp.expense_date) }}</td>
+                    <td>
+                      <span class="customer-cell">{{ exp.description }}</span>
+                    </td>
+                    <td>
+                      <span class="method-chip">{{ expenseCategoryLabel(exp.category) }}</span>
+                    </td>
+                    <td class="tabular-nums expense-amount-cell">{{ formatRupiah(exp.amount) }}</td>
+                    <td>
+                      <span class="creator-text">Dicatat oleh: {{ exp.created_by_name || '-' }}</span>
+                    </td>
+                    <td>
+                      @if (confirmDeleteId() === exp.id) {
+                        <div class="confirm-inline">
+                          <button
+                            type="button"
+                            class="btn btn-danger-outline btn-xs"
+                            [disabled]="deletingExpenseId() === exp.id"
+                            (click)="confirmDeleteExpense(exp)"
+                          >
+                            Yakin?
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-xs"
+                            (click)="cancelDeleteExpense()"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn btn-danger-outline btn-xs"
+                          (click)="requestDeleteExpense(exp.id)"
+                        >
+                          Hapus
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
-        }
-      </section>
+        </div>
+      }
     </div>
   }
 </section>

@@ -492,8 +492,12 @@
   inset: 0;
   z-index: 55;
   background-color: var(--bg-overlay);
+  backdrop-filter: blur(2px);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: modalBackdropFade 0.18s ease-out;
 
   @media (min-width: 1024px) {
     display: none;
@@ -502,14 +506,35 @@
 
 .drawer-sheet {
   width: 100%;
-  max-height: 85dvh;
+  max-width: 480px;
+  max-height: 90dvh;
   background-color: var(--bg-surface);
-  border-top: 1px solid var(--border-subtle);
-  border-radius: 1.5rem 1.5rem 0 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
   box-shadow: var(--shadow-lg);
+  animation: modalPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+  .cart-items-scroll {
+    min-height: 0;
+    max-height: 44dvh;
+  }
+
+  .cart-action-grid .btn {
+    min-height: 3.125rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-overlay {
+    animation: none;
+  }
 }
 
 /* Modal Details */
@@ -543,12 +568,12 @@
 }
 
 .method-choice {
-  height: 2.875rem;
+  height: 3.125rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
   background-color: var(--bg-surface);
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   cursor: pointer;
 
